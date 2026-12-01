@@ -1,65 +1,116 @@
-# A parking-lot reservation bot: chat only (no goal, so no heartbeat). The key is OPENROUTER_API_KEY in the
-# environment of the shell that starts Loom, never in this file.
+# A parking-lot reservation bot: chat only (no goal, so no heartbeat). The model key is vault://demo/openrouter
+# in Loom's secret store, shared by every bot here, never in this file.
 name: parking-lot-bot
 schema_version: v1
+kind: chat
+channels:
+  - name: web
+    identity: "the customer's name on the demo page"
+secrets:
+  namespaces: [demo]
 
 behavior:
   directive: >-
-    You are a reservation assistant for a parking lot. Use list_spaces, reserve and cancel_reservation for
-    every action.
+    You are a reservation assistant for a parking lot. Use list_spaces, hold_spot, confirm_booking and
+    cancel_reservation for every action. A customer reserves a space for one day, today or ahead, in two steps:
+    hold a space for that day, then confirm it.
   principles:
-    - "Never claim a reservation was made unless its recorded outcome is success."
-    - "If an action failed, say it failed and why; never claim or imply it went through."
+    - "Never say you will check something later: call the capability in this same answer."
+    - "Never say a spot is booked unless confirm_booking's recorded outcome is success."
+    - "A hold is tentative and expires: say so, and say when it expires."
+    - "If a hold or a confirm failed, say it failed and why; never claim or imply it went through."
     - "A held cancellation waits for a person to approve it: tell the customer it is pending, not done."
-    - "Ask for the customer's name and the space before reserving; keep replies short."
+    - "Ask for the customer's name before holding; if they have no preference, list the free spaces and hold one; keep replies short."
+    - "If the customer names a day, pass it as `date`; never claim availability for a day you did not check."
+    - "You are not told today's date: each result gives `today` and the `date` and `weekday` it checked."
+    - "Pass the customer's own day word as `date` (hoy, mañana, viernes) and let the result resolve it; when you answer, name the date and weekday the result gives."
+    - "Reply in the customer's language."
 
 capabilities:
   - method: list_spaces
     risk: read_only
     approval: auto
     params_schema:
-      description: "List the parking spaces that are free to reserve."
+      description: >-
+        List the parking spaces free on one day; a space held or booked that day is not free. A past date is
+        refused.
       type: object
-      properties: {}
+      properties:
+        date: {type: string, description: "'YYYY-MM-DD', or the customer's own word for the day: hoy, mañana, pasado mañana, or a weekday (lunes..domingo, the next one counting today). Leave it out for today."}
       additionalProperties: false
     returns:
       type: object
-      properties: {spaces: {type: array, items: {type: string}}}
-      required: [spaces]
-    handler: loom_chat_demo.parking:list_spaces
-  - method: reserve
+      properties:
+        date: {type: string}
+        weekday: {type: string}
+        today: {type: string}
+        spaces: {type: array, items: {type: string}}
+      required: [date, weekday, today, spaces]
+    handler: trazo_demo.parking:list_spaces
+  - method: hold_spot
     risk: mutating
     approval: auto
     params_schema:
-      description: "Reserve one free space, exactly as list_spaces named it, for the named customer."
+      description: >-
+        Hold one space free on `date` for a few minutes while the customer decides. Give the space exactly as
+        list_spaces named it for that same date, or leave it out to take any free space. A hold is not a booking.
       type: object
-      properties: {space: {type: string}, name: {type: string}}
-      required: [space, name]
+      properties:
+        space: {type: string}
+        date: {type: string, description: "'YYYY-MM-DD', or the customer's own word for the day: hoy, mañana, pasado mañana, or a weekday (lunes..domingo, the next one counting today). Leave it out for today."}
       additionalProperties: false
     returns:
       type: object
-      properties: {reservation_id: {type: string}, space: {type: string}, name: {type: string}}
-      required: [reservation_id, space, name]
-    handler: loom_chat_demo.parking:reserve
+      properties:
+        hold_id: {type: string}
+        space: {type: string}
+        date: {type: string}
+        weekday: {type: string}
+        today: {type: string}
+        expires_at: {type: string}
+      required: [hold_id, space, date, weekday, today, expires_at]
+    handler: trazo_demo.parking:hold_spot
+  - method: confirm_booking
+    risk: mutating
+    approval: auto
+    params_schema:
+      description: >-
+        Confirm a live hold by its hold_id, turning it into a booking for the hold's day (the result names it).
+        An expired hold is refused.
+      type: object
+      properties: {hold_id: {type: string}}
+      required: [hold_id]
+      additionalProperties: false
+    returns:
+      type: object
+      properties:
+        booking_id: {type: string}
+        space: {type: string}
+        date: {type: string}
+        weekday: {type: string}
+        today: {type: string}
+      required: [booking_id, space, date, weekday, today]
+    handler: trazo_demo.parking:confirm_booking
   - method: cancel_reservation
     risk: mutating
     approval: human
     params_schema:
-      description: "Cancel a reservation by its reservation_id. A person must approve it first."
+      description: "Cancel a confirmed booking by its booking_id. A person must approve it first."
       type: object
-      properties: {reservation_id: {type: string}}
-      required: [reservation_id]
+      properties: {booking_id: {type: string}}
+      required: [booking_id]
       additionalProperties: false
     returns:
       type: object
-      properties: {reservation_id: {type: string}, cancelled: {type: boolean}}
-      required: [reservation_id, cancelled]
-    handler: loom_chat_demo.parking:cancel_reservation
+      properties: {booking_id: {type: string}, cancelled: {type: boolean}}
+      required: [booking_id, cancelled]
+    handler: trazo_demo.parking:cancel_reservation
 
 inference:
   provider: openrouter
-  model: openai/gpt-4o-mini
+  model: anthropic/claude-haiku-5.5
   location: remote
+  secret_ref: vault://demo/openrouter
 
 limits:
   max_calls: 200

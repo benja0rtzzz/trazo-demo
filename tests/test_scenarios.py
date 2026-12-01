@@ -10,7 +10,7 @@ import jsonschema
 import pytest
 
 from loom.config import load_bundle
-from loom_chat_demo import handlers
+from trazo_demo import handlers
 from scenario_server import SCENARIOS, make_server
 
 BUNDLE = Path(__file__).resolve().parent.parent / "bundle.yaml"

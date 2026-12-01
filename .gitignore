@@ -2,6 +2,8 @@
 __pycache__/
 .pytest_cache/
 .loom/
+.data/
 *.db
 *.sqlite*
 uv.lock.bak
+.env

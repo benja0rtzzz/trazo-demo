@@ -1,125 +1,299 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loom chat demo</title>
+<title>trazo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
+  /* A working tool: dark palette, one orange accent that only marks state (held, live, waiting), plain type.
+     Geist for text, Geist Mono for ids, times and numbers (Google Fonts). */
   :root {
-    --bg: #f4f5f7; --panel: #fff; --ink: #1c2230; --muted: #6b7385; --line: #dde1e8;
-    --accent: #3556d8; --ok: #17803d; --okbg: #e3f5e9; --warn: #9a6700; --warnbg: #fff3d1;
-    --bad: #b42318; --badbg: #fde7e4; --me: #e6ecff; --agent: #f1f2f5; --event: #fff3d1;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #12151c; --panel: #1b1f29; --ink: #e6e9f0; --muted: #98a1b3; --line: #2c3240;
-      --accent: #7c97ff; --ok: #5fd08a; --okbg: #17301f; --warn: #f0c24b; --warnbg: #3a2f10;
-      --bad: #ff8b7e; --badbg: #3b1a17; --me: #22305e; --agent: #252a36; --event: #3a2f10;
-    }
+    --bg: #0C0C0C; --panel: #151514; --panel-2: #1C1C1B; --ink: #EEEDE8; --ink-2: #A3A29C; --ink-3: #6A6964;
+    --rule: #2A2A29; --orange: #FF6A2B; --on-orange: #111; --bad: #FF8B7E; --ok: #8FD6A4;
+    --f-text: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
-  body {
-    background: var(--bg); color: var(--ink); overflow: hidden;
-    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    display: grid; grid-template-rows: auto minmax(0, 3fr) minmax(0, 2fr); gap: 10px; padding: 10px;
-  }
-  header, section, .chat {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-width: 0; min-height: 0;
-  }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 12px; }
-  header h1 { font-size: 15px; margin: 0; }
-  header .grow { flex: 1; }
-  .scenarios { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  .scenarios button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
-  button {
-    font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
-    border-radius: 6px; padding: 3px 9px; cursor: pointer;
-  }
-  button:hover:not(:disabled) { border-color: var(--accent); }
-  button:disabled { opacity: .5; cursor: default; }
-  .muted { color: var(--muted); }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-right: 4px; }
-  .dot.up { background: var(--ok); }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--f-text); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, p { margin: 0; }
+  h2 { font-size: 15px; font-weight: 600; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+  .mono, code, .num { font-family: var(--f-mono); font-size: 12.5px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--ink-2); }
+  .dim { color: var(--ink-3); }
+  .empty { color: var(--ink-2); padding: 8px 0; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
+  .dot.on { background: var(--orange); }
+  [hidden] { display: none !important; }
 
-  #chats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; min-height: 0; }
-  .chat { display: flex; flex-direction: column; overflow: hidden; }
-  .chat > h2, section > h2 {
-    font-size: 13px; margin: 0; padding: 6px 10px; border-bottom: 1px solid var(--line);
-    display: flex; justify-content: space-between; gap: 8px; align-items: baseline;
-  }
-  .log { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-  .msg { max-width: 92%; padding: 6px 9px; border-radius: 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
-  .msg.customer { align-self: flex-end; background: var(--me); }
-  .msg.agent { align-self: flex-start; background: var(--agent); }
-  .msg.event { align-self: stretch; max-width: 100%; background: var(--event); font-size: 13px; }
-  .msg.error { align-self: stretch; max-width: 100%; background: var(--badbg); color: var(--bad); }
-  .msg.pendingmsg { opacity: .6; }
-  .actions { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; white-space: normal; }
-  .action { font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
-  .action code { font-size: 12px; overflow-wrap: anywhere; }
-  .badge {
-    display: inline-block; border-radius: 10px; padding: 0 7px; font-size: 11px; font-weight: 600;
-    background: var(--badbg); color: var(--bad);
-  }
-  .badge.success { background: var(--okbg); color: var(--ok); }
-  .badge.pending { background: var(--warnbg); color: var(--warn); }
-  .errs { flex-basis: 100%; color: var(--bad); font-size: 12px; overflow-wrap: anywhere; }
-  .chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 6px; }
-  .chips button { font-size: 12px; padding: 1px 7px; color: var(--muted); }
-  form.send { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
-  form.send input {
-    flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--bg);
-    border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px;
-  }
+  /* top bar */
+  body > header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--rule); }
+  .bar { max-width: 1320px; margin: 0 auto; padding: 0 20px; height: 52px; display: flex; align-items: center; gap: 16px; }
+  .bar h1 { font-size: 15px; font-weight: 600; white-space: nowrap; display: flex; align-items: baseline; gap: 10px; }
+  /* the brand, as the studio's logo writes it: lowercase, tight, with a square orange dot */
+  .mark { font: 700 21px/1 "Inter Tight", var(--f-text); letter-spacing: -.05em; }
+  .mark i { display: inline-block; width: .3em; height: .3em; border-radius: .07em; background: var(--orange); margin-left: .12em; }
+  .grow { flex: 1; }
+  .status { display: flex; align-items: center; gap: 7px; color: var(--ink-2); min-width: 0; }
+  .status span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; flex: none; }
+  .seg button { background: none; border: 0; padding: 6px 12px; cursor: pointer; color: var(--ink-2); white-space: nowrap; }
+  .seg button + button { border-left: 1px solid var(--rule); }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-selected="true"] { background: var(--panel-2); color: var(--ink); font-weight: 500; }
 
-  #bottom { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; min-height: 0; }
-  section { display: flex; flex-direction: column; overflow: hidden; }
-  .scroll { flex: 1; overflow-y: auto; padding: 6px 8px; min-height: 0; }
-  .held { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; }
-  .held .row { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; align-items: center; }
-  .held code { overflow-wrap: anywhere; }
-  .result { font-size: 12px; overflow-wrap: anywhere; }
-  .aud { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; border-bottom: 1px dotted var(--line); font-size: 12px; }
-  .aud .t { color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
-  .aud .k { flex: none; width: 66px; font-weight: 600; }
-  .aud .who { flex: none; width: 66px; color: var(--accent); }
-  .aud .d { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .empty { color: var(--muted); padding: 4px 2px; }
-  #banner { display: none; background: var(--badbg); color: var(--bad); padding: 6px 10px; border-radius: 8px; }
+  main { max-width: 1320px; margin: 0 auto; padding: 16px 20px 48px; }
+  .seg.days button { padding: 4px 10px; line-height: 1.25; text-align: left; }
+  .seg.days small { display: block; color: var(--ink-3, var(--ink-2)); font-size: 11px; font-weight: 400; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; min-width: 0; overflow: hidden; }
+  .panel > header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+  .panel > header .mono { color: var(--ink-2); }
+  .panel .body { padding: 10px 14px; }
+  .panel .body.flush { padding: 0; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .stack { display: grid; gap: 14px; min-width: 0; }
+  button.plain { background: none; border: 1px solid var(--rule); border-radius: 7px; padding: 4px 10px; cursor: pointer; }
+  button.plain:hover:not(:disabled) { border-color: var(--ink-2); }
+  button.primary { background: var(--orange); color: var(--on-orange); border: 0; border-radius: 7px; padding: 5px 12px; cursor: pointer; font-weight: 500; }
+  button:disabled { opacity: .45; cursor: default; }
+
+  /* summary counts */
+  .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .count { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 14px; }
+  .count b { display: block; font: 600 26px/1.1 var(--f-mono); font-variant-numeric: tabular-nums; }
+  .count span { color: var(--ink-2); font-size: 13px; }
+  .count.state b { color: var(--orange); }
+
+  /* tables */
+  .tbl { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 14px; border-bottom: 1px solid var(--rule); vertical-align: baseline; white-space: nowrap; }
+  th { font-weight: 500; color: var(--ink-2); font-size: 12.5px; background: var(--panel-2); position: sticky; top: 0; }
+  tr:last-child td { border-bottom: 0; }
+  td.r, th.r { text-align: right; }
+  td.wait { color: var(--orange); }
+  .tag { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--rule); color: var(--ink-2); padding: 0 6px; border-radius: 5px; }
+  .tag.state { border-color: var(--orange); color: var(--orange); }
+  .scroll { max-height: 420px; overflow-y: auto; }
+
+  /* the lot map: one cell per space */
+  .lot { display: grid; gap: 6px; }
+  .lot-row { display: grid; grid-template-columns: 18px repeat(10, minmax(0, 1fr)); gap: 4px; align-items: center; }
+  .sp { height: 30px; border-radius: 5px; border: 1px solid var(--rule); font: 11px/28px var(--f-mono); text-align: center; color: var(--ink-3); min-width: 0; }
+  .sp.booked { background: #3A3A38; border-color: #3A3A38; color: var(--ink); }
+  .sp.held { border-color: var(--orange); color: var(--orange); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--ink-2); font-size: 12.5px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--rule); }
+  .legend i.bk { background: #3A3A38; border-color: #3A3A38; }
+  .legend i.hd { border-color: var(--orange); }
+
+  /* demo */
+  .scen { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .scen button { background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 3px 9px; cursor: pointer; color: var(--ink-2); font-size: 13px; }
+  .scen button:hover { color: var(--ink); }
+  .scen button.on { border-color: var(--orange); color: var(--orange); }
+  .chats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .chat { display: flex; flex-direction: column; height: calc(100vh - 156px); height: calc(100dvh - 156px); min-height: 360px; }
+  .log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px 14px; }
+  .msg { max-width: 88%; padding: 7px 11px 5px; border-radius: 10px; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .msg .ts { display: block; text-align: right; font: 10.5px var(--f-mono); color: var(--ink-3); margin-top: 2px; }
+  .msg.customer { align-self: flex-end; background: var(--ink); color: #111; }
+  .msg.customer .ts { color: #666; }
+  .msg.agent { align-self: flex-start; border: 1px solid #55554F; }
+  .msg.operator { align-self: flex-start; border: 1px solid var(--orange); }
+  .msg.event, .msg.error { align-self: stretch; max-width: 100%; font-size: 13px; }
+  .msg.event { border: 1px dashed var(--orange); }
+  .msg.error { border: 1px solid var(--bad); color: var(--bad); }
+  .msg .label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 2px; }
+  .msg.pending { opacity: .55; }
+  .msg.typing { display: flex; gap: 4px; padding: 11px 12px; }
+  .msg.typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-2); animation: blink 1s infinite; }
+  .msg.typing i:nth-child(2) { animation-delay: .15s } .msg.typing i:nth-child(3) { animation-delay: .3s }
+  @keyframes blink { 0%, 100% { opacity: .3 } 50% { opacity: 1 } }
+  .actions { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; white-space: normal; }
+  .action { font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
+  .action code { color: var(--ink); }
+  .action .why { flex-basis: 100%; color: var(--bad); }
+  .ok { color: var(--ok); } .fail { color: var(--bad); } .wait { color: var(--orange); }
+  .quick { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 14px; border-top: 1px solid var(--rule); }
+  .quick button { background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 2px 8px; cursor: pointer; color: var(--ink-2); font-size: 12.5px; text-align: left; }
+  .quick button:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-2); }
+  form.send { display: flex; gap: 6px; padding: 0 14px 12px; }
+  form.send input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 7px; padding: 6px 9px; }
+  form.send input:focus { outline: none; border-color: var(--ink-2); }
+  .modelline { margin-top: 10px; color: var(--ink-2); }
+  .modelline b { font-weight: 500; color: var(--ink); }
+  .lower { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 14px; margin-top: 14px; }
+  .held { border: 1px solid var(--orange); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  .held .row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+  .note { font-size: 12.5px; color: var(--ink-2); padding: 3px 0; overflow-wrap: anywhere; }
+  .aud td { font-family: var(--f-mono); font-size: 11.5px; padding: 4px 10px; }
+  .aud td.d { white-space: normal; overflow-wrap: anywhere; color: var(--ink-2); }
+  .aud tr.err td.d { color: var(--bad); }
+  .aud td.k.gate { color: var(--orange); }
+
+  @media (max-width: 1000px) {
+    .cols, .lower { grid-template-columns: 1fr; }
+    .chats { grid-template-columns: 1fr; }
+    .chat { height: calc(100dvh - 140px); }
+  }
+  @media (max-width: 640px) {
+    .bar { padding: 0 12px; gap: 10px; }
+    .bar h1 .bot, .status #conn { display: none; }
+    main { padding: 12px 12px 40px; }
+    .counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    th, td { padding: 6px 10px; }
+    .sp { height: 26px; line-height: 24px; font-size: 9.5px; }
+    .lot-row { gap: 3px; }
+    .chat { height: calc(100dvh - 72px); }  /* stacked: each chat is one screen below the header */
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>Loom chat demo: booking assistant</h1>
-  <span class="muted"><span id="dot" class="dot"></span><span id="conn">connecting</span></span>
-  <span class="grow"></span>
-  <div class="scenarios" id="scenarios"><span class="muted">Backend scenario:</span></div>
+  <div class="bar">
+    <h1><span class="mark" aria-label="trazo">trazo<i></i></span><span class="bot muted mono" id="botname"></span></h1>
+    <nav class="seg" role="tablist" aria-label="Vista">
+      <button type="button" role="tab" id="tab-panel" aria-selected="true">Datos</button>
+      <button type="button" role="tab" id="tab-demo" aria-selected="false">Demo de chat</button>
+    </nav>
+    <span class="grow"></span>
+    <div class="status mono"><span id="dot" class="dot"></span><span id="conn">conectando</span></div>
+  </div>
 </header>
 
-<div id="chats"></div>
+<!-- ============ the business data the bots work on (read-only) ============ -->
+<main id="view-panel">
+  <div class="toolbar">
+    <div class="seg" id="bizkeys" role="tablist" aria-label="Negocio"></div>
+    <div class="seg days" id="daykeys" role="tablist" aria-label="Día"></div>
+    <span class="mono muted" id="dashnote">Leyendo…</span>
+  </div>
 
-<div id="bottom">
-  <section>
-    <h2>Held for a person <span class="muted" id="heldcount"></span></h2>
-    <div class="scroll" id="held"><div class="empty">Nothing is waiting.</div></div>
+  <section id="biz-parking" hidden>
+    <div class="counts">
+      <div class="count"><b id="p-free">–</b><span>Lugares libres</span></div>
+      <div class="count state"><b id="p-held">–</b><span>Apartados activos</span></div>
+      <div class="count"><b id="p-booked">–</b><span id="p-bookedlabel">Ocupados ahora</span></div>
+      <div class="count"><b id="p-today">–</b><span>Reservas <span class="dayname">de hoy</span></span></div>
+    </div>
+    <div class="cols">
+      <div class="stack">
+        <section class="panel">
+          <header><h2>Lugares <span class="dayname">de hoy</span></h2><span class="mono" id="p-sub"></span></header>
+          <div class="body">
+            <div class="lot" id="p-lot"></div>
+            <div class="legend"><span><i></i>Libre</span><span><i class="hd"></i>Apartado</span><span><i class="bk"></i>Ocupado</span></div>
+          </div>
+        </section>
+        <section class="panel">
+          <header><h2>Apartados activos</h2><span class="mono">vencen a los 5 min si no se confirman</span></header>
+          <div class="body flush tbl"><table>
+            <thead><tr><th>Día</th><th>Lugar</th><th>Apartado</th><th>Vence</th><th class="r">Queda</th></tr></thead>
+            <tbody id="p-holds"></tbody></table></div>
+        </section>
+      </div>
+      <div class="stack">
+        <section class="panel">
+          <header><h2>Reservas <span class="dayname">de hoy</span></h2><span class="mono" id="p-todaycount"></span></header>
+          <div class="body flush tbl scroll"><table>
+            <thead><tr><th>Lugar</th><th>Cliente</th><th>Placa</th><th>Desde</th><th>Hasta</th><th>Origen</th><th>Reserva</th></tr></thead>
+            <tbody id="p-todaylist"></tbody></table></div>
+        </section>
+      </div>
+    </div>
+      <section class="panel" style="margin-top:14px">
+          <header><h2>Reservas de los días siguientes</h2><span class="mono" id="p-upcount"></span></header>
+          <div class="body flush tbl scroll"><table>
+            <thead><tr><th>Día</th><th>Lugar</th><th>Cliente</th><th>Placa</th><th>Desde</th><th>Hasta</th><th>Origen</th></tr></thead>
+            <tbody id="p-uplist"></tbody></table></div>
+        </section>
   </section>
-  <section>
-    <h2>Audit (live) <span class="muted">every model call, proposal and gate decision</span></h2>
-    <div class="scroll" id="audit"><div class="empty">Waiting for activity.</div></div>
+
+  <section id="biz-dentist" hidden>
+    <div class="counts">
+      <div class="count"><b id="d-today">–</b><span>Citas <span class="dayname">de hoy</span></span></div>
+      <div class="count"><b id="d-left">–</b><span>Pendientes <span class="dayname">de hoy</span></span></div>
+      <div class="count"><b id="d-week">–</b><span>Citas en 7 días</span></div>
+      <div class="count state"><b id="d-bot">–</b><span>Agendadas por el bot</span></div>
+    </div>
+    <div class="cols" style="margin-bottom:14px">
+        <section class="panel">
+          <header><h2>Citas por día</h2><span class="mono">próximos 7 días</span></header>
+          <div class="body flush tbl"><table>
+            <thead><tr id="d-days-head"></tr></thead><tbody><tr id="d-days"></tr></tbody></table></div>
+        </section>
+        <section class="panel">
+          <header><h2>Dentistas <span class="dayname">de hoy</span></h2><span class="mono">09:00–18:00</span></header>
+          <div class="body flush tbl"><table>
+            <thead><tr><th>Dentista</th><th>Especialidad</th><th class="r">Citas</th><th>Siguiente</th></tr></thead>
+            <tbody id="d-docs"></tbody></table></div>
+        </section>
+    </div>
+      <section class="panel">
+        <header><h2>Próximas citas</h2><span class="mono" id="d-upcount"></span></header>
+        <div class="body flush tbl scroll" style="max-height:640px"><table>
+          <thead><tr><th>Día</th><th>Hora</th><th>Paciente</th><th>Dentista</th><th>Servicio</th><th class="r">Min</th><th class="r">Precio</th><th>Origen</th><th>Cita</th></tr></thead>
+          <tbody id="d-uplist"></tbody></table></div>
+      </section>
   </section>
-</div>
+
+  <section id="biz-none" class="panel" hidden><div class="body empty" id="biz-none-text">Sin datos.</div></section>
+</main>
+
+<!-- ============ the chat demo: three customers talking to the bot through Loom's chat API ============ -->
+<main id="view-demo" hidden>
+  <div class="toolbar">
+    <div class="scen" id="scenarios"><span class="muted">Escenario del backend:</span></div>
+  </div>
+  <div class="chats" id="chats"></div>
+  <p class="modelline mono" id="modelline" hidden></p>
+  <div class="lower">
+    <section class="panel">
+      <header><h2>Acciones retenidas</h2><span class="mono" id="heldcount"></span></header>
+      <div class="body scroll" id="held"><div class="empty">Ninguna acción espera aprobación.</div></div>
+    </section>
+    <section class="panel">
+      <header><h2>Auditoría</h2><span class="mono">desde que se abrió esta página</span></header>
+      <div class="body flush tbl scroll" id="auditscroll"><table class="aud"><tbody id="audit"><tr><td class="d">Sin actividad.</td></tr></tbody></table></div>
+    </section>
+  </div>
+</main>
 
 <script>
 "use strict";
-// Where the scenario server listens; the page itself is served by Loom (`--viewer web`), so every Loom
-// call below is same-origin.
+// Where the scenario server listens (the fake backend and the business data); the page itself is served by Loom
+// (`--viewer web`), so every Loom call below is same-origin.
 const SCENARIO_URL = "http://127.0.0.1:8765";
-const CUSTOMERS = [
-  { name: "Ana", chips: ["What slots are free?", "Please book the first free slot for Ana."] },
-  { name: "Ben", chips: ["What slots are free on 2026-12-02?", "Book 2026-12-02 09:30 for Ben."] },
-  { name: "Carla", chips: ["Book 2026-12-01 14:00 for Carla.", "Cancel booking bk-1."] },
-];
+const GENERIC = { business: "parking", customers: ["Ana", "Ben", "Carla"].map((name) => ({ name, lines: [] })) };
+// Per bundle name: which business the data view opens on, and each customer's quick-send lines. Nothing is sent on
+// its own: a line goes out as a real turn only when it is clicked.
+const BOTS = {
+  "parking-lot-bot": { business: "parking", customers: [
+    { name: "Ana", lines: ["Hola, soy Ana. ¿Hay lugar para mañana?", "Apártame un lugar, por favor.", "Confirmo, a nombre de Ana.", "Cancela mi reserva."] },
+    { name: "Ben", lines: ["Hola, soy Ben. ¿Qué lugares están libres?", "Apártame el primero que esté libre.", "Confirmo, a nombre de Ben.", "Cancela mi reserva."] },
+    { name: "Carla", lines: ["Buenas, soy Carla. ¿Hay lugar disponible hoy?", "Resérvame cualquiera.", "Sí, confirmo, a nombre de Carla.", "Cancela mi reserva."] },
+  ] },
+  "dentist-bot": { business: "dentist", customers: [
+    { name: "Ana", lines: ["Hola, soy Ana. ¿Qué horarios hay libres?", "Quiero una cita de limpieza dental.", "Agéndala a nombre de Ana.", "Cancela mi cita."] },
+    { name: "Ben", lines: ["Hola, soy Ben. ¿Hay citas libres esta semana?", "Resérvame la primera disponible.", "Agéndala a nombre de Ben.", "Cancela mi cita."] },
+    { name: "Carla", lines: ["Buenas, soy Carla. ¿Qué horarios tienen mañana?", "Me sirve el más temprano.", "Agéndala a nombre de Carla.", "Cancela mi cita."] },
+  ] },
+  "booking-assistant": { business: "parking", customers: [
+    { name: "Ana", lines: ["Hola, soy Ana. ¿Qué horarios hay libres?", "Reserva el primero libre, a nombre de Ana.", "Cancela mi reserva."] },
+    { name: "Ben", lines: ["Hola, soy Ben. ¿Qué horarios hay libres el 2026-12-02?", "Reserva el de las 09:30, a nombre de Ben.", "Cancela mi reserva."] },
+    { name: "Carla", lines: ["Hola, soy Carla. ¿Qué horarios hay libres?", "Reserva el segundo libre, a nombre de Carla.", "Cancela mi reserva."] },
+  ] },
+};
 
 // The page's token rides in the URL fragment (/viewer/#token=...), which no request ever carries to a server.
 const TOKEN = new URLSearchParams(location.hash.slice(1)).get("token") || "";
@@ -131,61 +305,240 @@ async function api(path, { method = "GET", body } = {}) {
   const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   let data = null;
   try { data = await res.json(); } catch (_) { /* no body */ }
+  if (res.status === 401) badToken();
   return { ok: res.ok, status: res.status, data };
 }
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const short = (v) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s.length > 140 ? s.slice(0, 137) + "..." : s; };
-const clock = (ts) => (ts ? new Date(ts) : new Date()).toLocaleTimeString([], { hour12: false });
+const short = (v, n = 140) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s.length > n ? s.slice(0, n - 3) + "..." : s; };
+const clock = (ts) => (ts ? new Date(ts) : new Date()).toLocaleTimeString("es", { hour12: false });
+const hhmm = (ts) => (ts ? new Date(ts) : new Date()).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", hour12: false });
+const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
 
-const chats = [];                 // {name, id, turns: Map(seq -> turn), log, input, busy, lastSeq}
+// ---------- views ----------
+function showView(name) {
+  $("view-panel").hidden = name !== "panel"; $("view-demo").hidden = name !== "demo";
+  $("tab-panel").setAttribute("aria-selected", String(name === "panel"));
+  $("tab-demo").setAttribute("aria-selected", String(name === "demo"));
+  store.set("loom-demo-view", name);
+}
+$("tab-panel").onclick = () => showView("panel");
+$("tab-demo").onclick = () => showView("demo");
+
+// =====================================================================================================
+// Data: read-only views of the business databases, from the scenario server.
+// =====================================================================================================
+const BUSINESSES = [{ key: "parking", label: "Estacionamiento" }, { key: "dentist", label: "Consultorio dental" }];
+const REFRESH_MS = 5000;
+let business = "parking", dashTimer = null, dashData = null, dashAt = 0;
+const DAYS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
+const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const SOURCES = { seed: "previa", bot: "bot", other: "otro auto" };
+const money = (n) => "$" + Math.round(n).toLocaleString("es-MX");
+const timeOf = (s) => s.slice(11, 16);
+const dayOf = (s) => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); const dt = new Date(y, m - 1, d); return DAYS[(dt.getDay() + 6) % 7] + " " + d + " " + MONTHS[m - 1]; };
+const mmss = (s) => (s <= 0 ? "vencido" : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"));
+
+const cell = (text, cls) => el("td", cls, text);
+const row = (cells) => { const tr = el("tr"); cells.forEach((c) => tr.append(c)); return tr; };
+function fill(tbody, rows, cols, emptyText) {
+  if (rows.length) { tbody.replaceChildren(...rows); return; }
+  const td = cell(emptyText, "muted"); td.colSpan = cols; tbody.replaceChildren(row([td]));
+}
+const source = (s) => el("span", "tag" + (s === "bot" ? " state" : ""), SOURCES[s] || s);
+const withNode = (node, cls) => { const td = el("td", cls); td.append(node); return td; };
+
+function buildKeys() {
+  BUSINESSES.forEach((b) => {
+    const k = el("button", "", b.label); k.type = "button"; k.setAttribute("role", "tab"); k.dataset.biz = b.key;
+    k.onclick = () => selectBusiness(b.key); $("bizkeys").append(k);
+  });
+}
+
+function selectBusiness(key) {
+  business = key; dashData = null; dashDay = null;
+  document.querySelectorAll("#bizkeys button").forEach((k) => k.setAttribute("aria-selected", String(k.dataset.biz === key)));
+  $("biz-parking").hidden = $("biz-dentist").hidden = true;
+  loadDashboard();
+}
+
+async function loadDashboard() {
+  clearTimeout(dashTimer);
+  const key = business;
+  try {
+    const r = await fetch(SCENARIO_URL + "/dashboard/" + key + (dashDay ? "?date=" + dashDay : ""));
+    if (!r.ok) throw new Error(String(r.status));
+    const d = await r.json();
+    if (key !== business) return;
+    dashData = d; dashAt = Date.now();
+    $("biz-none").hidden = true; $("biz-" + key).hidden = false;
+    drawDays(d);
+    (key === "parking" ? drawParking : drawDentist)(d);
+    $("dashnote").textContent = "Actualizado " + clock() + ", cada " + REFRESH_MS / 1000 + " s";
+  } catch (_) {
+    $("biz-parking").hidden = $("biz-dentist").hidden = true; $("biz-none").hidden = false;
+    $("biz-none-text").textContent = "No se pudieron leer los datos en " + SCENARIO_URL + ". ¿Está corriendo ./run.sh?";
+    $("dashnote").textContent = "Sin datos";
+  }
+  dashTimer = setTimeout(loadDashboard, REFRESH_MS);
+}
+// Something just happened in a chat: read the data again now rather than at the next tick.
+let dashSoon = null;
+function dashboardSoon() { clearTimeout(dashSoon); dashSoon = setTimeout(loadDashboard, 400); }
+
+// The day the tables show: today unless one of the next seven is picked. Every table and count follows it.
+let dashDay = null;
+function dayName(d) { return d.date === d.today ? "de hoy" : "del " + d.weekday + " " + Number(d.date.slice(8)) + " " + MONTHS[Number(d.date.slice(5, 7)) - 1]; }
+function drawDays(d) {
+  const keys = $("daykeys");
+  keys.replaceChildren(...d.days.map((day) => {
+    const k = el("button", "", day.date === day.today ? "hoy" : DAYS[(new Date(day.date + "T12:00").getDay() + 6) % 7] + " " + Number(day.date.slice(8)));
+    k.type = "button"; k.setAttribute("role", "tab"); k.setAttribute("aria-selected", String(day.date === d.date));
+    k.append(el("small", "", "free" in day ? day.free + " libres" : day.booked + " citas"));
+    k.onclick = () => { dashDay = day.date === day.today ? null : day.date; loadDashboard(); };
+    return k;
+  }));
+  document.querySelectorAll(".dayname").forEach((n) => { n.textContent = dayName(d); });
+}
+
+function drawParking(d) {
+  const c = d.counts;
+  $("p-free").textContent = c.free; $("p-held").textContent = c.held; $("p-booked").textContent = c.booked; $("p-today").textContent = c.bookings;
+  $("p-bookedlabel").textContent = d.date === d.today ? "Ocupados ahora" : "Reservados ese día";
+  $("p-sub").textContent = c.spaces + " lugares, sección A techada";
+  const lot = $("p-lot"); lot.replaceChildren();
+  const bySection = {};
+  d.spaces.forEach((s) => (bySection[s.section] = bySection[s.section] || []).push(s));
+  Object.keys(bySection).sort().forEach((section) => {
+    const r = el("div", "lot-row"); r.append(el("span", "mono muted", section));
+    bySection[section].forEach((s) => {
+      const tile = el("div", "sp " + s.state, s.space.slice(2));
+      tile.title = s.space + ": " + ({ free: "libre", held: "apartado " + s.hold_id + ", vence " + (s.expires_at ? timeOf(s.expires_at) : ""),
+        booked: "ocupado" + (s.until ? " hasta " + timeOf(s.until) : "") + " (" + (SOURCES[s.source] || s.source) + ")" })[s.state];
+      r.append(tile);
+    });
+    lot.append(r);
+  });
+  fill($("p-holds"), d.holds.map((h) => {
+    const left = cell(mmss(h.expires_in), "r num wait"); left.dataset.expires = String(h.expires_in);
+    return row([cell(dayOf(h.day), "num" + (h.day === d.date ? "" : " dim")), cell(h.space, "num"), cell(h.hold_id, "num"), cell(timeOf(h.expires_at), "num"), left]);
+  }), 5, "Ningún apartado activo.");
+  tickHolds();
+  const onDay = (ts) => (ts.slice(0, 10) === d.date ? "" : dayOf(ts) + " ") + timeOf(ts);  // a time on another day says which
+  const today = d.bookings.slice().sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  $("p-todaycount").textContent = d.bookings.length + " reservas";
+  fill($("p-todaylist"), today.map((b) => row([
+    cell(b.space, "num"), cell(b.name || "—"), cell(b.plate || "—", "num"), cell(onDay(b.starts_at), "num"),
+    cell(b.ends_at ? onDay(b.ends_at) : "abierta", "num"), withNode(source(b.source)), cell(b.booking_id, "num dim"),
+  ])), 7, "Sin reservas " + (d.date === d.today ? "hoy." : "ese día."));
+  $("p-upcount").textContent = d.upcoming.length + " reservas";
+  fill($("p-uplist"), d.upcoming.map((b) => row([
+    cell(dayOf(b.day || b.starts_at), "num"), cell(b.space, "num"), cell(b.name || "—"), cell(b.plate || "—", "num"),
+    cell(timeOf(b.starts_at), "num"), cell(b.ends_at ? (b.ends_at.slice(0, 10) === b.starts_at.slice(0, 10) ? "" : dayOf(b.ends_at) + " ") + timeOf(b.ends_at) : "abierta", "num"),
+    withNode(source(b.source)),
+  ])), 7, "Sin reservas en los próximos días.");
+}
+
+// Each hold's time left counts down between refreshes.
+function tickHolds() {
+  if (!dashData || business !== "parking") return;
+  const gone = Math.floor((Date.now() - dashAt) / 1000);
+  document.querySelectorAll("#p-holds td[data-expires]").forEach((td) => { td.textContent = mmss(Number(td.dataset.expires) - gone); });
+}
+setInterval(tickHolds, 1000);
+
+function drawDentist(d) {
+  const c = d.counts;
+  $("d-today").textContent = c.day; $("d-left").textContent = c.day_left; $("d-week").textContent = c.week; $("d-bot").textContent = c.bot;
+  $("d-days-head").replaceChildren(...d.days.map((day) => el("th", "r", day.date === day.today ? "hoy" : day.weekday.slice(0, 3) + " " + Number(day.date.slice(8)))));
+  $("d-days").replaceChildren(...d.days.map((day) => cell(day.weekday === "domingo" ? "cerrado" : String(day.booked), "r num" + (day.weekday === "domingo" ? " dim" : ""))));
+  fill($("d-docs"), d.dentists.map((doc) => {
+    const mine = d.bookings.filter((a) => a.dentist_id === doc.id);
+    const next = mine.find((a) => a.start >= d.now);
+    return row([cell(doc.name), cell(doc.specialty, "muted"), cell(String(mine.length), "r num"),
+      cell(next ? timeOf(next.start) + "  " + next.patient : "—", next ? "" : "dim")]);
+  }), 4, "Sin dentistas.");
+  $("d-upcount").textContent = "siguientes " + d.upcoming.length;
+  fill($("d-uplist"), d.upcoming.map((a) => row([
+    cell(dayOf(a.start), "num"), cell(timeOf(a.start), "num"), cell(a.patient), cell(a.dentist, "muted"), cell(a.service),
+    cell(String(a.minutes), "r num"), cell(money(a.price_mxn), "r num"), withNode(source(a.source)), cell(a.appointment_id, "num dim"),
+  ])), 9, "Sin citas por delante.");
+}
+
+// =====================================================================================================
+// Chat demo: three customers chatting with the bot through Loom's chat API.
+// =====================================================================================================
+const PAGE_OPENED = Date.now();
+const chats = [];                 // {name, id, turns: Map(seq -> turn), log, input, busy, lastSeq, baseSeq}
 const customerOfTurnId = new Map(); // turn_id -> customer name (learned from each turn's read-back)
 const customerOfConv = new Map();   // conversation id -> chat
 // The customer a held proposal belongs to: the chat whose turns carry an action with that proposal_id.
 const whoOfProposal = (id) => (chats.find((c) => [...c.turns.values()].some((t) => (t.actions || []).some((a) => a.proposal_id === id))) || {}).name;
 
-// ---------- chats ----------
-function badge(outcome) {
-  const b = el("span", "badge " + (outcome === "success" || outcome === "pending" ? outcome : ""), outcome === "pending" ? "held for a person" : outcome);
-  return b;
+// ---------- short, readable outcomes (the full text goes to the audit) ----------
+const OUTCOMES = { success: "hecho", rejected: "rechazada", pending: "espera aprobación", failed: "falló", handler_error: "falló", invalid: "inválida" };
+const STATUS = { 400: "petición inválida", 404: "no existe", 409: "no disponible", 422: "datos inválidos", 500: "error del backend", 503: "backend no disponible" };
+const CONFLICT = { // what a 409 means for each capability
+  hold_spot: "el lugar ya está apartado u ocupado", confirm_booking: "el apartado venció o ya se confirmó",
+  book: "el horario ya no está libre", cancel_reservation: "la reserva no se puede cancelar",
+};
+const TURN_ERRORS = { malformed_answer: "la respuesta del modelo no tenía el formato esperado", timeout: "se agotó el tiempo",
+  model_error: "el modelo no respondió", budget: "se agotó el presupuesto del turno" };
+
+function whyShort(method, errors) {
+  const text = (errors || []).join("; ");
+  const code = (text.match(/'(\d{3}) [A-Za-z ]+'/) || [])[1];
+  if (code) return (code === "409" && CONFLICT[method] ? CONFLICT[method] : STATUS[code] || "error HTTP") + " (" + code + ")";
+  if (/timed? ?out|Timeout/i.test(text)) return "el backend no respondió a tiempo";
+  if (/is not a free time/.test(text)) return "el horario no está libre";
+  if (/no such appointment/.test(text)) return "la cita no existe";
+  if (/does not match format|strptime|unconverted data/i.test(text)) return "la fecha no tiene el formato esperado";
+  if (/schema|returns|is not of type|required property/i.test(text)) return "el backend respondió con un formato inválido";
+  return short(text.split("\n")[0], 90);
 }
 
 function renderAction(a) {
-  const row = el("div", "action");
-  row.append(badge(a.outcome), el("code", "", a.method + " " + short(a.params || {})));
-  if (a.outcome === "success" && a.result !== undefined && a.result !== null) row.append(el("span", "muted", "→ " + short(a.result)));
-  if (a.errors && a.errors.length) row.append(el("div", "errs", a.errors.join("; ")));
-  return row;
+  const line = el("div", "action");
+  const cls = a.outcome === "success" ? "ok" : a.outcome === "pending" ? "wait" : "fail";
+  line.append(el("code", "", a.method), el("span", cls, OUTCOMES[a.outcome] || a.outcome));
+  if (a.outcome !== "success" && a.outcome !== "pending" && a.errors && a.errors.length) line.append(el("span", "why", whyShort(a.method, a.errors)));
+  return line;
 }
+
+function actionsBox(t) { const box = el("div", "actions"); t.actions.forEach((a) => box.append(renderAction(a))); return box; }
 
 function renderTurn(t) {
   if (t.role === "agent" && t.error) {
-    const m = el("div", "msg error", "The assistant could not answer this turn (" + t.error + ").");
-    if (t.actions && t.actions.length) { const box = el("div", "actions"); t.actions.forEach((a) => box.append(renderAction(a))); m.append(box); }
+    const kind = String(t.error).split(":")[0];
+    const m = el("div", "msg error", "El bot no pudo responder: " + (TURN_ERRORS[kind] || kind) + ".");
+    if (t.actions && t.actions.length) m.append(actionsBox(t));
+    m.append(el("span", "ts", hhmm(t.ts)));
     return m;
   }
   if (t.role === "agent" && !t.text && !(t.actions && t.actions.length)) return null;
   const m = el("div", "msg " + t.role);
-  if (t.role === "event") m.append(el("div", "muted", "Update from the person who handled the held action"));
+  if (t.role === "event") m.append(el("span", "label", "Resultado de la acción retenida"));
+  if (t.role === "operator") m.append(el("span", "label", "Operador"));
   if (t.text) m.append(document.createTextNode(t.text));
-  if (t.actions && t.actions.length) {
-    const box = el("div", "actions");
-    t.actions.forEach((a) => box.append(renderAction(a)));
-    m.append(box);
-  }
+  if (t.actions && t.actions.length) m.append(actionsBox(t));
+  m.append(el("span", "ts", hhmm(t.ts)));
   return m;
 }
 
 function redraw(chat) {
   const stick = chat.log.scrollTop + chat.log.clientHeight >= chat.log.scrollHeight - 30;
   chat.log.replaceChildren();
-  [...chat.turns.values()].sort((a, b) => a.seq - b.seq).forEach((t) => { const m = renderTurn(t); if (m) chat.log.append(m); });
-  if (chat.busy) chat.log.append(el("div", "msg agent pendingmsg", "…"));
-  if (stick) chat.log.scrollTop = chat.log.scrollHeight;
+  if (chat.note) chat.log.append(el("div", "note", chat.note));
+  const turns = [...chat.turns.values()].sort((a, b) => a.seq - b.seq);
+  turns.forEach((t) => { const m = renderTurn(t); if (m) chat.log.append(m); });
+  if (chat.pendingText) chat.log.append(el("div", "msg customer pending", chat.pendingText));
+  if (chat.busy) { const ty = el("div", "msg agent typing"); ty.append(el("i"), el("i"), el("i")); chat.log.append(ty); }
+  if (stick || chat.busy) chat.log.scrollTop = chat.log.scrollHeight;
 }
 
 function merge(chat, t) {
+  if (t.seq <= chat.baseSeq) return;  // a turn from before this page opened the conversation: not shown
   chat.turns.set(t.seq, { ...(chat.turns.get(t.seq) || {}), ...t });
   if (t.turn_id) learnTurn(t.turn_id, chat.name);
   renderHeld();
@@ -205,71 +558,120 @@ async function readBack(chat) {
   redraw(chat);
 }
 
-async function send(chat, text) {
-  if (!text.trim() || chat.busy || !chat.id) return;
-  chat.busy = true; chat.input.value = ""; setSendEnabled(chat);
-  const pendingCustomer = el("div", "msg customer pendingmsg", text);
-  chat.log.append(pendingCustomer); chat.log.scrollTop = chat.log.scrollHeight;
-  const r = await api("/conversations/" + chat.id + "/turns", { method: "POST", body: { text } });
-  chat.busy = false; setSendEnabled(chat);
-  await readBack(chat);
-  if (!r.ok && !(r.data && r.data.detail && r.data.detail.turn)) {
-    chat.log.append(el("div", "msg error", "Could not send: " + (r.status || "no answer") + " " + short((r.data && r.data.detail) || "")));
-    chat.log.scrollTop = chat.log.scrollHeight;
+// A resumed conversation (the page was reloaded within one run of ./run.sh) is not replayed: skip past its turns.
+async function skipPast(chat) {
+  let after = 0, n = 0;
+  for (;;) {
+    const r = await api("/conversations/" + chat.id + "/turns?after=" + after + "&limit=200");
+    if (!r.ok) break;
+    n += r.data.turns.length;
+    if (r.data.turns.length) after = r.data.turns[r.data.turns.length - 1].seq;
+    if (r.data.next_after == null) break;
   }
+  chat.baseSeq = chat.lastSeq = after;
+  if (n) chat.note = "Conversación reanudada: " + n + " turnos anteriores ocultos (el bot sí los recuerda). Reinicia ./run.sh para empezar de cero.";
 }
 
-function setSendEnabled(chat) { chat.input.disabled = chat.busy; chat.button.disabled = chat.busy || !chat.id; }
+async function send(chat, text) {
+  if (!text.trim() || chat.busy || !chat.id) return false;
+  chat.busy = true; chat.input.value = ""; chat.pendingText = text; setSendEnabled(chat); redraw(chat);
+  // A chat bundle's turn names its channel and customer too, the same pair the conversation was opened with.
+  const r = await api("/conversations/" + chat.id + "/turns", { method: "POST", body: { text, channel: "web", customer: chat.name } });
+  chat.busy = false; chat.pendingText = null; setSendEnabled(chat);
+  await readBack(chat);
+  dashboardSoon();
+  if (r.ok) return true;
+  // A turn Loom recorded as failed is already drawn by readBack; anything else gets its own line.
+  if (!(r.data && r.data.detail && r.data.detail.turn)) {
+    chat.log.append(el("div", "msg error", "No se pudo enviar (" + (r.status || "sin respuesta") + ")."));
+    pushAudit("error", {}, chat.name, "envío rechazado " + r.status + ": " + short((r.data && r.data.detail) || "", 400), true);
+    chat.log.scrollTop = chat.log.scrollHeight;
+  }
+  return false;
+}
+
+function setSendEnabled(chat) {
+  chat.input.disabled = chat.busy; chat.button.disabled = chat.busy || !chat.id;
+  chat.quick.forEach((b) => { b.disabled = chat.busy || !chat.id; });
+  chat.dot.className = "dot" + (chat.busy ? " on" : "");
+}
 
 function buildChat(c) {
-  const root = el("div", "chat");
-  const h = el("h2"); h.append(el("span", "", "Customer: " + c.name)); const idspan = el("span", "muted", "opening…"); h.append(idspan);
+  const root = el("section", "panel chat");
+  const h = el("header"); const title = el("h2"); const dot = el("span", "dot");
+  dot.style.marginRight = "7px"; title.append(dot, document.createTextNode(c.name));
+  const idspan = el("span", "mono"); h.append(title, idspan);
   const log = el("div", "log");
-  const chips = el("div", "chips");
-  const form = el("form", "send"); const input = el("input"); input.placeholder = "Message as " + c.name; input.autocomplete = "off";
-  const button = el("button", "", "Send"); button.type = "submit"; form.append(input, button);
-  const chat = { name: c.name, id: null, turns: new Map(), log, input, button, busy: false, lastSeq: 0, idspan };
-  c.chips.forEach((text) => { const b = el("button", "", text); b.type = "button"; b.onclick = () => send(chat, text); chips.append(b); });
+  const quick = el("div", "quick");
+  const form = el("form", "send"); const input = el("input"); input.setAttribute("aria-label", "Mensaje de " + c.name); input.autocomplete = "off";
+  const button = el("button", "primary", "Enviar"); button.type = "submit"; form.append(input, button);
+  const chat = { name: c.name, id: null, turns: new Map(), log, input, button, busy: false, lastSeq: 0, baseSeq: 0, note: null,
+    idspan, dot, quick: [], pendingText: null };
+  c.lines.forEach((text) => { const b = el("button", "", text); b.type = "button"; b.title = "Enviar este mensaje"; b.onclick = () => send(chat, text); quick.append(b); chat.quick.push(b); });
+  if (!c.lines.length) quick.hidden = true;
   form.onsubmit = (e) => { e.preventDefault(); send(chat, input.value); };
-  root.append(h, log, chips, form); $("chats").append(root);
-  setSendEnabled(chat); chats.push(chat);
+  root.append(h, log, quick, form); $("chats").append(root);
+  chats.push(chat); setSendEnabled(chat); redraw(chat);
   return chat;
 }
 
 async function openConversations() {
   for (const chat of chats) {
     if (chat.id) continue;
-    const r = await api("/conversations", { method: "POST" });
+    const r = await api("/conversations", { method: "POST", body: { channel: "web", customer: chat.name } });
     if (r.ok) {
       chat.id = r.data.id; customerOfConv.set(chat.id, chat);
+      if (r.data.resumed) await skipPast(chat);
       chat.idspan.textContent = chat.id.slice(0, 13);
-      chat.log.replaceChildren(el("div", "empty", "Say hello to the booking assistant."));
+      redraw(chat);
     } else {
       chat.log.replaceChildren(el("div", "msg error", r.status === 503
-        ? "Loom has no store yet: run `uv run python -m loom.core bundle.yaml` once, then reload."
-        : "Could not open a conversation (" + r.status + ")."));
+        ? "Loom aún no tiene almacén: ejecuta `uv run python -m loom.core <bundle>` una vez y recarga."
+        : "No se pudo abrir la conversación (" + r.status + ")."));
     }
     setSendEnabled(chat);
   }
 }
 
+// ---------- the model and its list price ----------
+// OpenRouter's list price per million tokens, by model id (as the bundle's `inference.model` names it). A model not
+// listed here shows its name only. This is the list price, not what was spent: Loom records no per-call cost yet,
+// so the page shows no running cost ("costo acumulado") until it does.
+const LIST_PRICES = {
+  "anthropic/claude-haiku-5.5": { input: 0.10, output: 0.50, provider: "Anthropic" },
+};
+async function showModel() {
+  const r = await api("/definition");
+  const model = r.ok && r.data && r.data.inference ? r.data.inference.model : null;
+  if (!model) return;
+  const line = $("modelline"); line.replaceChildren(document.createTextNode("Modelo: "), el("b", "", model));
+  const price = LIST_PRICES[model];
+  if (price) line.append(document.createTextNode(" · Precio de lista en OpenRouter (" + price.provider + "): $"
+    + price.input.toFixed(2) + " por millón de tokens de entrada, $" + price.output.toFixed(2) + " por millón de salida"));
+  line.append(el("span", "", ""));  // the place for "costo acumulado", once Loom records each call's cost
+  line.lastChild.id = "runningcost";
+  line.hidden = false;
+}
+
 // ---------- scenario switch ----------
+const SCEN_ES = { normal: "normal", fully_booked: "sin horarios", slow: "lento (35 s)", server_error: "error 500", malformed: "respuesta inválida",
+  says_ok_stores_nothing: "dice OK y no guarda", almost_full: "casi lleno", lot_full: "lleno" };
 async function loadScenarios() {
   const box = $("scenarios");
   try {
     const r = await fetch(SCENARIO_URL + "/scenario"); const d = await r.json();
-    box.replaceChildren(el("span", "muted", "Backend scenario:"));
+    box.replaceChildren(el("span", "muted", "Escenario del backend:"));
     d.scenarios.forEach((name) => {
-      const b = el("button", d.scenario === name ? "on" : "", name); b.type = "button";
+      const b = el("button", d.scenario === name ? "on" : "", SCEN_ES[name] || name); b.type = "button"; b.title = name;
       b.onclick = async () => {
         await fetch(SCENARIO_URL + "/scenario", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scenario: name }) });
-        loadScenarios();
+        loadScenarios(); dashboardSoon();
       };
       box.append(b);
     });
   } catch (_) {
-    box.replaceChildren(el("span", "muted", "Scenario server not reachable at " + SCENARIO_URL + " "));
-    const retry = el("button", "", "Retry"); retry.onclick = loadScenarios; box.append(retry);
+    box.replaceChildren(el("span", "muted", "Backend inaccesible en " + SCENARIO_URL + " "));
+    const retry = el("button", "plain", "Reintentar"); retry.onclick = loadScenarios; box.append(retry);
   }
 }
 
@@ -278,95 +680,134 @@ let pending = [];
 const releaseNotes = new Map(); // proposal_id -> text
 function renderHeld() {
   const box = $("held");
-  $("heldcount").textContent = pending.length ? "(" + pending.length + ")" : "";
-  if (!pending.length && !releaseNotes.size) { box.replaceChildren(el("div", "empty", "Nothing is waiting.")); return; }
+  $("heldcount").textContent = pending.length ? pending.length + " en espera" : "";
+  if (!pending.length && !releaseNotes.size) { box.replaceChildren(el("div", "empty", "Ninguna acción espera aprobación.")); return; }
   box.replaceChildren();
   pending.forEach((p) => {
     const d = el("div", "held");
     const who = whoOfProposal(p.proposal_id);
-    d.append(el("div", "", ""));
-    d.firstChild.append(el("strong", "", p.method), document.createTextNode(" " + short(p.params) + (who ? " for " + who : "")));
+    const head = el("div"); head.append(el("code", "", p.method), document.createTextNode(who ? "  · cliente " + who : ""));
+    d.append(head, el("div", "mono muted", short(p.params)));
     if (p.rationale) d.append(el("div", "muted", p.rationale));
-    const row = el("div", "row");
-    const ok = el("button", "", "Approve"), no = el("button", "", "Reject");
+    const r = el("div", "row");
+    const ok = el("button", "primary", "Aprobar"), no = el("button", "plain", "Rechazar");
     ok.onclick = () => release(p, "approve", [ok, no]); no.onclick = () => release(p, "reject", [ok, no]);
-    row.append(ok, no);
-    if (releaseNotes.has(p.proposal_id)) row.append(el("span", "result", releaseNotes.get(p.proposal_id)));
-    d.append(row); box.append(d);
+    r.append(ok, no);
+    if (releaseNotes.has(p.proposal_id)) r.append(el("span", "note", releaseNotes.get(p.proposal_id)));
+    d.append(r); box.append(d);
   });
-  [...releaseNotes].filter(([id]) => !pending.some((p) => p.proposal_id === id)).forEach(([, text]) => {
-    box.append(el("div", "result muted", text));
-  });
+  [...releaseNotes].filter(([id]) => !pending.some((p) => p.proposal_id === id)).forEach(([, text]) => box.append(el("div", "note", text)));
 }
 
 async function release(p, action, buttons) {
   buttons.forEach((b) => (b.disabled = true));
   const r = await api("/proposals/" + p.proposal_id + "/" + action, { method: "POST" });
   const who = whoOfProposal(p.proposal_id);
+  const verb = action === "approve" ? "aprobada" : "rechazada";
   const text = r.ok
-    ? action + "d " + p.method + (who ? " for " + who : "") + ": " + (r.data.outcome || r.data.checkpoint_stage) + (r.data.errors && r.data.errors.length ? " (" + r.data.errors.join("; ") + ")" : "")
-    : action + " refused (" + r.status + "): " + short((r.data && r.data.detail) || "");
+    ? p.method + (who ? " (" + who + ")" : "") + " " + verb + (action === "reject" ? "" : ": " + (OUTCOMES[r.data.outcome] || r.data.outcome || r.data.checkpoint_stage))
+      + (r.data.errors && r.data.errors.length ? ", " + whyShort(p.method, r.data.errors) : "")
+    : (action === "approve" ? "Aprobación" : "Rechazo") + " denegado (" + r.status + ")";
   releaseNotes.set(p.proposal_id, text);
-  await pollHeld();
+  await refreshHeld();
+  dashboardSoon();
 }
 
-async function pollHeld() {
-  const r = await api("/proposals");
-  if (r.ok) { pending = r.data; renderHeld(); }
+// One GET /proposals per burst: a stream (re)open replays its events, each of which would ask again.
+let heldTimer = null, heldWaiters = [];
+function refreshHeld() {
+  return new Promise((resolve) => {
+    heldWaiters.push(resolve);
+    clearTimeout(heldTimer);
+    heldTimer = setTimeout(async () => {
+      const waiters = heldWaiters; heldWaiters = [];
+      if (!tokenBad) { const r = await api("/proposals"); if (r.ok) { pending = r.data; renderHeld(); } }
+      waiters.forEach((w) => w());
+    }, 300);
+  });
 }
 
-// ---------- audit stream ----------
-function auditRow(kind, data, cycle) {
-  const row = el("div", "aud");
-  row.append(el("span", "t", clock(data.timestamp)), el("span", "k", kind));
-  const who = el("span", "who", customerOfTurnId.get(cycle) || ""); who.dataset.cycle = cycle || "";
-  row.append(who);
-  let detail = "";
-  if (kind === "proposal") detail = data.method + " " + short(data.params || {});
-  else if (kind === "gate") detail = data.checkpoint_stage + (data.outcome ? " → " + data.outcome : "") + (data.validation_result ? " " + short(data.validation_result) : "");
-  else if (kind === "model_call") detail = (data.outcome || "") + " " + (data["gen_ai.response.model"] || data["gen_ai.request.model"] || "") + " tokens " + (data["gen_ai.usage.input_tokens"] ?? "?") + "/" + (data["gen_ai.usage.output_tokens"] ?? "?");
-  else if (kind === "turn") detail = data.role + " (" + (customerOfConv.get(data.conversation)?.name || "?") + "): " + short(data.text || "");
-  row.append(el("span", "d", detail));
-  return row;
-}
-
-function pushAudit(row) {
-  const box = $("audit");
-  if (box.firstChild && box.firstChild.className === "empty") box.replaceChildren();
-  const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
-  box.append(row);
+// ---------- audit: everything since this page opened, with the full error text ----------
+const ROLES = { customer: "cliente", agent: "bot", event: "aviso", operator: "operador" };
+const KINDS = { proposal: "propuesta", gate: "compuerta", model_call: "modelo", turn: "turno", error: "error" };
+let auditEmpty = true;
+function pushAudit(kind, data, who, detail, isError, cycle) {
+  const box = $("audit"), scroller = $("auditscroll");
+  if (auditEmpty) { box.replaceChildren(); auditEmpty = false; }
+  const stick = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 30;
+  const tr = el("tr", isError ? "err" : "");
+  const w = el("td", "who", who || ""); w.dataset.cycle = cycle || "";
+  tr.append(el("td", "t dim", clock(data.timestamp || data.ts)), el("td", "k " + kind, KINDS[kind] || kind), w, el("td", "d", detail));
+  box.append(tr);
   while (box.childNodes.length > 400) box.removeChild(box.firstChild);
-  if (stick) box.scrollTop = box.scrollHeight;
+  if (stick) scroller.scrollTop = scroller.scrollHeight;
 }
 
 function onStream(msg) {
   const { kind, data } = msg;
+  const at = Date.parse(data.timestamp || data.ts || "");
+  if (at && at < PAGE_OPENED - 2000) return;  // a replayed event from before this page opened: not shown
   if (kind === "model_call" || kind === "proposal" || kind === "gate") {
-    pushAudit(auditRow(kind, data, data.cycle));
-    if (kind === "gate") pollHeld();
+    let detail = "", bad = false;
+    if (kind === "proposal") detail = data.method + " " + short(data.params || {}, 300);
+    else if (kind === "gate") {
+      detail = data.checkpoint_stage + (data.outcome ? " → " + data.outcome : "") + (data.validation_result ? " " + short(data.validation_result, 600) : "");
+      bad = /failed|error/.test(String(data.outcome || ""));
+    } else detail = (data.outcome || "") + " " + (data["gen_ai.response.model"] || data["gen_ai.request.model"] || "") + ", tokens " + (data["gen_ai.usage.input_tokens"] ?? "?") + "/" + (data["gen_ai.usage.output_tokens"] ?? "?");
+    pushAudit(kind, data, customerOfTurnId.get(data.cycle), detail, bad, data.cycle);
+    if (kind === "gate") { refreshHeld(); dashboardSoon(); }
   } else if (kind === "turn") {
     const chat = customerOfConv.get(data.conversation);
-    if (chat) { merge(chat, { seq: data.seq, role: data.role, text: data.text, actions: data.actions, conversation_id: data.conversation }); redraw(chat); }
-    pushAudit(auditRow("turn", data, null));
-    if (data.role === "event") pollHeld();
+    if (!chat || data.seq <= chat.baseSeq) return;  // another (closed) conversation, or a turn already skipped
+    merge(chat, { seq: data.seq, role: data.role, text: data.text, actions: data.actions, error: data.error, ts: data.ts || data.timestamp, conversation_id: data.conversation });
+    redraw(chat);
+    pushAudit("turn", data, chat.name, (ROLES[data.role] || data.role) + ": " + short(data.text || "", 300));
+    if (data.error) pushAudit("error", data, chat.name, "turno fallido: " + data.error, true);
+    (data.actions || []).filter((a) => a.errors && a.errors.length).forEach((a) =>
+      pushAudit("error", data, chat.name, a.method + " " + JSON.stringify(a.params || {}) + " → " + a.outcome + ": " + a.errors.join("; "), true));
+    if (data.role === "event") refreshHeld();
   }
 }
 
-let ws;
+let ws, streamUp = false, tokenBad = false;
+// A refused token (revoked by a newer ./run.sh) never recovers: stop retrying and say which address to open.
+function badToken() {
+  tokenBad = true; streamUp = false; $("dot").className = "dot";
+  $("conn").textContent = "token inválido: abre la dirección nueva que imprime ./run.sh"; $("conn").style.display = "inline";
+}
 function connect() {
+  if (tokenBad) return;
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/stream", ["loom.bearer", TOKEN]);
-  ws.onopen = () => { $("conn").textContent = "live"; $("dot").classList.add("up"); };
+  ws.onopen = () => { $("conn").textContent = "conectado"; $("dot").className = "dot on"; streamUp = true; refreshHeld(); };
   ws.onmessage = (e) => { try { onStream(JSON.parse(e.data)); } catch (err) { console.error(err); } };
-  ws.onclose = () => { $("conn").textContent = "reconnecting"; $("dot").classList.remove("up"); setTimeout(connect, 2000); };
+  ws.onclose = async (e) => {
+    streamUp = false; $("dot").className = "dot";
+    if (e.code === 1008) { badToken(); return; }
+    if (tokenBad || (await api("/info")).status === 401) return;  // a refused handshake shows no code: ask once
+    $("conn").textContent = "reconectando"; setTimeout(connect, 2000);
+  };
 }
 
-CUSTOMERS.forEach(buildChat);
-openConversations();
+// The running bot's name picks the quick-send lines and which business the data view opens on; an unknown name or
+// an unreachable /info gets three chats with no lines.
+async function init() {
+  let bot = GENERIC;
+  const r = await api("/info");
+  if (r.ok && r.data && BOTS[r.data.name]) bot = BOTS[r.data.name];
+  if (r.ok && r.data && r.data.name) { $("botname").textContent = r.data.name; document.title = "trazo · " + r.data.name; }
+  bot.customers.forEach(buildChat);
+  openConversations();
+  const retry = setInterval(() => { if (tokenBad || chats.every((c) => c.id)) clearInterval(retry); else openConversations(); }, 4000);
+  buildKeys();
+  selectBusiness(bot.business);
+  showModel();
+}
+showView(store.get("loom-demo-view") === "demo" ? "demo" : "panel");
+init();
 loadScenarios();
-pollHeld();
-setInterval(pollHeld, 3000);
-setInterval(() => { if (chats.some((c) => !c.id)) openConversations(); }, 4000);
-if (TOKEN) connect(); else $("conn").textContent = "no token: start with ./run.sh and open the address it prints";
+refreshHeld();
+setInterval(() => { if (!streamUp && !tokenBad) refreshHeld(); }, 30000);
+if (TOKEN) connect(); else $("conn").textContent = "sin token: inicia con ./run.sh y abre la dirección que imprime";
 </script>
 </body>
 </html>

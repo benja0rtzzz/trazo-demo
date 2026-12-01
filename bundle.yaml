@@ -1,7 +1,13 @@
-# The chat demo's bundle: a booking assistant, chat only (no goal, so no heartbeat). The key is
-# OPENROUTER_API_KEY in the environment of the shell that starts Loom, never in this file.
+# The chat demo's bundle: a booking assistant, chat only (no goal, so no heartbeat). The model key is
+# vault://demo/openrouter in Loom's secret store, shared by every bot here, never in this file.
 name: booking-assistant
 schema_version: v1
+kind: chat
+channels:
+  - name: web
+    identity: "the customer's name on the demo page"
+secrets:
+  namespaces: [demo]
 
 behavior:
   directive: >-
@@ -11,6 +17,7 @@ behavior:
     - "If an action failed, say it failed and why; never claim or imply it went through."
     - "A held action waits for a person to approve it: tell the customer it is pending, not done."
     - "Ask for the customer's name and the slot before booking; keep replies short."
+    - "Reply in the customer's language."
 
 capabilities:
   - method: list_slots
@@ -25,7 +32,7 @@ capabilities:
       type: object
       properties: {slots: {type: array, items: {type: string}}}
       required: [slots]
-    handler: loom_chat_demo.handlers:list_slots
+    handler: trazo_demo.handlers:list_slots
   - method: book
     risk: mutating
     approval: auto
@@ -39,7 +46,7 @@ capabilities:
       type: object
       properties: {booking_id: {type: string}, slot: {type: string}, name: {type: string}}
       required: [booking_id, slot, name]
-    handler: loom_chat_demo.handlers:book
+    handler: trazo_demo.handlers:book
   - method: cancel
     risk: mutating
     approval: human
@@ -53,12 +60,13 @@ capabilities:
       type: object
       properties: {booking_id: {type: string}, cancelled: {type: boolean}}
       required: [booking_id, cancelled]
-    handler: loom_chat_demo.handlers:cancel
+    handler: trazo_demo.handlers:cancel
 
 inference:
   provider: openrouter
   model: openai/gpt-4o-mini
   location: remote
+  secret_ref: vault://demo/openrouter
 
 limits:
   max_calls: 200

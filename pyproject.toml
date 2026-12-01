@@ -1,5 +1,5 @@
 [project]
-name = "loom-chat-demo"
+name = "trazo-demo"
 version = "0.0.0"
 description = "A chat demo: customers talk to a Loom booking assistant over Loom's chat API."
 requires-python = ">=3.11"
@@ -12,14 +12,14 @@ dependencies = [
 dev = ["pytest>=8"]
 
 [tool.uv.sources]
-loom = { path = "../loom", editable = true }
+loom = { git = "https://github.com/benja0rtzzz/loom", branch = "main" }  # uv.lock pins the commit
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["loom_chat_demo"]
+packages = ["trazo_demo"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
