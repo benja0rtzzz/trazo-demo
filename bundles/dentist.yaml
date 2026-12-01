@@ -1,0 +1,69 @@
+# A demo dentist-appointment bot: chat only (no goal, so no heartbeat). The key is OPENROUTER_API_KEY in the
+# environment of the shell that starts Loom, never in this file.
+name: dentist-bot
+schema_version: v1
+
+behavior:
+  directive: >-
+    You are an appointment assistant for a dental practice. Use list_appointments, book_appointment and
+    cancel_appointment for every action.
+  principles:
+    - "Never say an appointment was booked or cancelled unless its recorded outcome is success."
+    - "If an action failed, say it failed and why; never claim or imply it went through."
+    - "A held cancellation waits for a person to approve it: tell the customer it is pending, not done."
+    - "Ask for the customer's name and the time before booking; keep replies short."
+
+capabilities:
+  - method: list_appointments
+    risk: read_only
+    approval: auto
+    params_schema:
+      description: "List the free appointment times; day (YYYY-MM-DD) is optional and narrows them."
+      type: object
+      properties: {day: {type: string}}
+      additionalProperties: false
+    returns:
+      type: object
+      properties: {slots: {type: array, items: {type: string}}}
+      required: [slots]
+    handler: loom_chat_demo.dentist:list_appointments
+  - method: book_appointment
+    risk: mutating
+    approval: auto
+    params_schema:
+      description: "Book one free time, exactly as list_appointments wrote it, for the named patient."
+      type: object
+      properties: {slot: {type: string}, name: {type: string}}
+      required: [slot, name]
+      additionalProperties: false
+    returns:
+      type: object
+      properties: {appointment_id: {type: string}, slot: {type: string}, name: {type: string}}
+      required: [appointment_id, slot, name]
+    handler: loom_chat_demo.dentist:book_appointment
+  - method: cancel_appointment
+    risk: mutating
+    approval: human
+    params_schema:
+      description: "Cancel an appointment by its appointment_id. A person must approve it first."
+      type: object
+      properties: {appointment_id: {type: string}}
+      required: [appointment_id]
+      additionalProperties: false
+    returns:
+      type: object
+      properties: {appointment_id: {type: string}, cancelled: {type: boolean}}
+      required: [appointment_id, cancelled]
+    handler: loom_chat_demo.dentist:cancel_appointment
+
+inference:
+  provider: openrouter
+  model: openai/gpt-4o-mini
+  location: remote
+
+limits:
+  max_calls: 200
+  window: 1h
+
+audit:
+  payloads: full

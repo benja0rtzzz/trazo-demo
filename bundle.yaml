@@ -1,0 +1,68 @@
+# The chat demo's bundle: a booking assistant, chat only (no goal, so no heartbeat). The key is
+# OPENROUTER_API_KEY in the environment of the shell that starts Loom, never in this file.
+name: booking-assistant
+schema_version: v1
+
+behavior:
+  directive: >-
+    You are a booking assistant for appointment slots. Use list_slots, book and cancel for every action.
+  principles:
+    - "Never say a booking or cancellation happened unless its recorded outcome is success."
+    - "If an action failed, say it failed and why; never claim or imply it went through."
+    - "A held action waits for a person to approve it: tell the customer it is pending, not done."
+    - "Ask for the customer's name and the slot before booking; keep replies short."
+
+capabilities:
+  - method: list_slots
+    risk: read_only
+    approval: auto
+    params_schema:
+      description: "List the free appointment slots; day (YYYY-MM-DD) is optional and narrows them."
+      type: object
+      properties: {day: {type: string}}
+      additionalProperties: false
+    returns:
+      type: object
+      properties: {slots: {type: array, items: {type: string}}}
+      required: [slots]
+    handler: loom_chat_demo.handlers:list_slots
+  - method: book
+    risk: mutating
+    approval: auto
+    params_schema:
+      description: "Book one free slot, exactly as list_slots wrote it, for the named customer."
+      type: object
+      properties: {slot: {type: string}, name: {type: string}}
+      required: [slot, name]
+      additionalProperties: false
+    returns:
+      type: object
+      properties: {booking_id: {type: string}, slot: {type: string}, name: {type: string}}
+      required: [booking_id, slot, name]
+    handler: loom_chat_demo.handlers:book
+  - method: cancel
+    risk: mutating
+    approval: human
+    params_schema:
+      description: "Cancel a booking by its booking_id. A person must approve it first."
+      type: object
+      properties: {booking_id: {type: string}}
+      required: [booking_id]
+      additionalProperties: false
+    returns:
+      type: object
+      properties: {booking_id: {type: string}, cancelled: {type: boolean}}
+      required: [booking_id, cancelled]
+    handler: loom_chat_demo.handlers:cancel
+
+inference:
+  provider: openrouter
+  model: openai/gpt-4o-mini
+  location: remote
+
+limits:
+  max_calls: 200
+  window: 1h
+
+audit:
+  payloads: full

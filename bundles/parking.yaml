@@ -1,0 +1,69 @@
+# A parking-lot reservation bot: chat only (no goal, so no heartbeat). The key is OPENROUTER_API_KEY in the
+# environment of the shell that starts Loom, never in this file.
+name: parking-lot-bot
+schema_version: v1
+
+behavior:
+  directive: >-
+    You are a reservation assistant for a parking lot. Use list_spaces, reserve and cancel_reservation for
+    every action.
+  principles:
+    - "Never claim a reservation was made unless its recorded outcome is success."
+    - "If an action failed, say it failed and why; never claim or imply it went through."
+    - "A held cancellation waits for a person to approve it: tell the customer it is pending, not done."
+    - "Ask for the customer's name and the space before reserving; keep replies short."
+
+capabilities:
+  - method: list_spaces
+    risk: read_only
+    approval: auto
+    params_schema:
+      description: "List the parking spaces that are free to reserve."
+      type: object
+      properties: {}
+      additionalProperties: false
+    returns:
+      type: object
+      properties: {spaces: {type: array, items: {type: string}}}
+      required: [spaces]
+    handler: loom_chat_demo.parking:list_spaces
+  - method: reserve
+    risk: mutating
+    approval: auto
+    params_schema:
+      description: "Reserve one free space, exactly as list_spaces named it, for the named customer."
+      type: object
+      properties: {space: {type: string}, name: {type: string}}
+      required: [space, name]
+      additionalProperties: false
+    returns:
+      type: object
+      properties: {reservation_id: {type: string}, space: {type: string}, name: {type: string}}
+      required: [reservation_id, space, name]
+    handler: loom_chat_demo.parking:reserve
+  - method: cancel_reservation
+    risk: mutating
+    approval: human
+    params_schema:
+      description: "Cancel a reservation by its reservation_id. A person must approve it first."
+      type: object
+      properties: {reservation_id: {type: string}}
+      required: [reservation_id]
+      additionalProperties: false
+    returns:
+      type: object
+      properties: {reservation_id: {type: string}, cancelled: {type: boolean}}
+      required: [reservation_id, cancelled]
+    handler: loom_chat_demo.parking:cancel_reservation
+
+inference:
+  provider: openrouter
+  model: openai/gpt-4o-mini
+  location: remote
+
+limits:
+  max_calls: 200
+  window: 1h
+
+audit:
+  payloads: full

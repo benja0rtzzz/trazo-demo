@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loom chat demo</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #fff; --ink: #1c2230; --muted: #6b7385; --line: #dde1e8;
+    --accent: #3556d8; --ok: #17803d; --okbg: #e3f5e9; --warn: #9a6700; --warnbg: #fff3d1;
+    --bad: #b42318; --badbg: #fde7e4; --me: #e6ecff; --agent: #f1f2f5; --event: #fff3d1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151c; --panel: #1b1f29; --ink: #e6e9f0; --muted: #98a1b3; --line: #2c3240;
+      --accent: #7c97ff; --ok: #5fd08a; --okbg: #17301f; --warn: #f0c24b; --warnbg: #3a2f10;
+      --bad: #ff8b7e; --badbg: #3b1a17; --me: #22305e; --agent: #252a36; --event: #3a2f10;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink); overflow: hidden;
+    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: grid; grid-template-rows: auto minmax(0, 3fr) minmax(0, 2fr); gap: 10px; padding: 10px;
+  }
+  header, section, .chat {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-width: 0; min-height: 0;
+  }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 12px; }
+  header h1 { font-size: 15px; margin: 0; }
+  header .grow { flex: 1; }
+  .scenarios { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .scenarios button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button {
+    font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 9px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  .muted { color: var(--muted); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-right: 4px; }
+  .dot.up { background: var(--ok); }
+
+  #chats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; min-height: 0; }
+  .chat { display: flex; flex-direction: column; overflow: hidden; }
+  .chat > h2, section > h2 {
+    font-size: 13px; margin: 0; padding: 6px 10px; border-bottom: 1px solid var(--line);
+    display: flex; justify-content: space-between; gap: 8px; align-items: baseline;
+  }
+  .log { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  .msg { max-width: 92%; padding: 6px 9px; border-radius: 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .msg.customer { align-self: flex-end; background: var(--me); }
+  .msg.agent { align-self: flex-start; background: var(--agent); }
+  .msg.event { align-self: stretch; max-width: 100%; background: var(--event); font-size: 13px; }
+  .msg.error { align-self: stretch; max-width: 100%; background: var(--badbg); color: var(--bad); }
+  .msg.pendingmsg { opacity: .6; }
+  .actions { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; white-space: normal; }
+  .action { font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+  .action code { font-size: 12px; overflow-wrap: anywhere; }
+  .badge {
+    display: inline-block; border-radius: 10px; padding: 0 7px; font-size: 11px; font-weight: 600;
+    background: var(--badbg); color: var(--bad);
+  }
+  .badge.success { background: var(--okbg); color: var(--ok); }
+  .badge.pending { background: var(--warnbg); color: var(--warn); }
+  .errs { flex-basis: 100%; color: var(--bad); font-size: 12px; overflow-wrap: anywhere; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 6px; }
+  .chips button { font-size: 12px; padding: 1px 7px; color: var(--muted); }
+  form.send { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+  form.send input {
+    flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px;
+  }
+
+  #bottom { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; min-height: 0; }
+  section { display: flex; flex-direction: column; overflow: hidden; }
+  .scroll { flex: 1; overflow-y: auto; padding: 6px 8px; min-height: 0; }
+  .held { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; }
+  .held .row { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; align-items: center; }
+  .held code { overflow-wrap: anywhere; }
+  .result { font-size: 12px; overflow-wrap: anywhere; }
+  .aud { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; border-bottom: 1px dotted var(--line); font-size: 12px; }
+  .aud .t { color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+  .aud .k { flex: none; width: 66px; font-weight: 600; }
+  .aud .who { flex: none; width: 66px; color: var(--accent); }
+  .aud .d { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .empty { color: var(--muted); padding: 4px 2px; }
+  #banner { display: none; background: var(--badbg); color: var(--bad); padding: 6px 10px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Loom chat demo: booking assistant</h1>
+  <span class="muted"><span id="dot" class="dot"></span><span id="conn">connecting</span></span>
+  <span class="grow"></span>
+  <div class="scenarios" id="scenarios"><span class="muted">Backend scenario:</span></div>
+</header>
+
+<div id="chats"></div>
+
+<div id="bottom">
+  <section>
+    <h2>Held for a person <span class="muted" id="heldcount"></span></h2>
+    <div class="scroll" id="held"><div class="empty">Nothing is waiting.</div></div>
+  </section>
+  <section>
+    <h2>Audit (live) <span class="muted">every model call, proposal and gate decision</span></h2>
+    <div class="scroll" id="audit"><div class="empty">Waiting for activity.</div></div>
+  </section>
+</div>
+
+<script>
+"use strict";
+// Where the scenario server listens; the page itself is served by Loom (`--viewer web`), so every Loom
+// call below is same-origin.
+const SCENARIO_URL = "http://127.0.0.1:8765";
+const CUSTOMERS = [
+  { name: "Ana", chips: ["What slots are free?", "Please book the first free slot for Ana."] },
+  { name: "Ben", chips: ["What slots are free on 2026-12-02?", "Book 2026-12-02 09:30 for Ben."] },
+  { name: "Carla", chips: ["Book 2026-12-01 14:00 for Carla.", "Cancel booking bk-1."] },
+];
+
+// The page's token rides in the URL fragment (/viewer/#token=...), which no request ever carries to a server.
+const TOKEN = new URLSearchParams(location.hash.slice(1)).get("token") || "";
+
+// The one place a call to Loom is made; every call signs in with the page's token.
+async function api(path, { method = "GET", body } = {}) {
+  const headers = { "Authorization": "Bearer " + TOKEN };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  let data = null;
+  try { data = await res.json(); } catch (_) { /* no body */ }
+  return { ok: res.ok, status: res.status, data };
+}
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const short = (v) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s.length > 140 ? s.slice(0, 137) + "..." : s; };
+const clock = (ts) => (ts ? new Date(ts) : new Date()).toLocaleTimeString([], { hour12: false });
+
+const chats = [];                 // {name, id, turns: Map(seq -> turn), log, input, busy, lastSeq}
+const customerOfTurnId = new Map(); // turn_id -> customer name (learned from each turn's read-back)
+const customerOfConv = new Map();   // conversation id -> chat
+// The customer a held proposal belongs to: the chat whose turns carry an action with that proposal_id.
+const whoOfProposal = (id) => (chats.find((c) => [...c.turns.values()].some((t) => (t.actions || []).some((a) => a.proposal_id === id))) || {}).name;
+
+// ---------- chats ----------
+function badge(outcome) {
+  const b = el("span", "badge " + (outcome === "success" || outcome === "pending" ? outcome : ""), outcome === "pending" ? "held for a person" : outcome);
+  return b;
+}
+
+function renderAction(a) {
+  const row = el("div", "action");
+  row.append(badge(a.outcome), el("code", "", a.method + " " + short(a.params || {})));
+  if (a.outcome === "success" && a.result !== undefined && a.result !== null) row.append(el("span", "muted", "→ " + short(a.result)));
+  if (a.errors && a.errors.length) row.append(el("div", "errs", a.errors.join("; ")));
+  return row;
+}
+
+function renderTurn(t) {
+  if (t.role === "agent" && t.error) {
+    const m = el("div", "msg error", "The assistant could not answer this turn (" + t.error + ").");
+    if (t.actions && t.actions.length) { const box = el("div", "actions"); t.actions.forEach((a) => box.append(renderAction(a))); m.append(box); }
+    return m;
+  }
+  if (t.role === "agent" && !t.text && !(t.actions && t.actions.length)) return null;
+  const m = el("div", "msg " + t.role);
+  if (t.role === "event") m.append(el("div", "muted", "Update from the person who handled the held action"));
+  if (t.text) m.append(document.createTextNode(t.text));
+  if (t.actions && t.actions.length) {
+    const box = el("div", "actions");
+    t.actions.forEach((a) => box.append(renderAction(a)));
+    m.append(box);
+  }
+  return m;
+}
+
+function redraw(chat) {
+  const stick = chat.log.scrollTop + chat.log.clientHeight >= chat.log.scrollHeight - 30;
+  chat.log.replaceChildren();
+  [...chat.turns.values()].sort((a, b) => a.seq - b.seq).forEach((t) => { const m = renderTurn(t); if (m) chat.log.append(m); });
+  if (chat.busy) chat.log.append(el("div", "msg agent pendingmsg", "…"));
+  if (stick) chat.log.scrollTop = chat.log.scrollHeight;
+}
+
+function merge(chat, t) {
+  chat.turns.set(t.seq, { ...(chat.turns.get(t.seq) || {}), ...t });
+  if (t.turn_id) learnTurn(t.turn_id, chat.name);
+  renderHeld();
+}
+
+function learnTurn(turnId, name) {
+  if (customerOfTurnId.get(turnId) === name) return;
+  customerOfTurnId.set(turnId, name);
+  document.querySelectorAll('[data-cycle="' + turnId + '"]').forEach((n) => { n.textContent = name; });
+  renderHeld();
+}
+
+async function readBack(chat) {
+  const r = await api("/conversations/" + chat.id + "/turns?after=" + chat.lastSeq + "&limit=200");
+  if (!r.ok) return;
+  r.data.turns.forEach((t) => { merge(chat, t); chat.lastSeq = Math.max(chat.lastSeq, t.seq); });
+  redraw(chat);
+}
+
+async function send(chat, text) {
+  if (!text.trim() || chat.busy || !chat.id) return;
+  chat.busy = true; chat.input.value = ""; setSendEnabled(chat);
+  const pendingCustomer = el("div", "msg customer pendingmsg", text);
+  chat.log.append(pendingCustomer); chat.log.scrollTop = chat.log.scrollHeight;
+  const r = await api("/conversations/" + chat.id + "/turns", { method: "POST", body: { text } });
+  chat.busy = false; setSendEnabled(chat);
+  await readBack(chat);
+  if (!r.ok && !(r.data && r.data.detail && r.data.detail.turn)) {
+    chat.log.append(el("div", "msg error", "Could not send: " + (r.status || "no answer") + " " + short((r.data && r.data.detail) || "")));
+    chat.log.scrollTop = chat.log.scrollHeight;
+  }
+}
+
+function setSendEnabled(chat) { chat.input.disabled = chat.busy; chat.button.disabled = chat.busy || !chat.id; }
+
+function buildChat(c) {
+  const root = el("div", "chat");
+  const h = el("h2"); h.append(el("span", "", "Customer: " + c.name)); const idspan = el("span", "muted", "opening…"); h.append(idspan);
+  const log = el("div", "log");
+  const chips = el("div", "chips");
+  const form = el("form", "send"); const input = el("input"); input.placeholder = "Message as " + c.name; input.autocomplete = "off";
+  const button = el("button", "", "Send"); button.type = "submit"; form.append(input, button);
+  const chat = { name: c.name, id: null, turns: new Map(), log, input, button, busy: false, lastSeq: 0, idspan };
+  c.chips.forEach((text) => { const b = el("button", "", text); b.type = "button"; b.onclick = () => send(chat, text); chips.append(b); });
+  form.onsubmit = (e) => { e.preventDefault(); send(chat, input.value); };
+  root.append(h, log, chips, form); $("chats").append(root);
+  setSendEnabled(chat); chats.push(chat);
+  return chat;
+}
+
+async function openConversations() {
+  for (const chat of chats) {
+    if (chat.id) continue;
+    const r = await api("/conversations", { method: "POST" });
+    if (r.ok) {
+      chat.id = r.data.id; customerOfConv.set(chat.id, chat);
+      chat.idspan.textContent = chat.id.slice(0, 13);
+      chat.log.replaceChildren(el("div", "empty", "Say hello to the booking assistant."));
+    } else {
+      chat.log.replaceChildren(el("div", "msg error", r.status === 503
+        ? "Loom has no store yet: run `uv run python -m loom.core bundle.yaml` once, then reload."
+        : "Could not open a conversation (" + r.status + ")."));
+    }
+    setSendEnabled(chat);
+  }
+}
+
+// ---------- scenario switch ----------
+async function loadScenarios() {
+  const box = $("scenarios");
+  try {
+    const r = await fetch(SCENARIO_URL + "/scenario"); const d = await r.json();
+    box.replaceChildren(el("span", "muted", "Backend scenario:"));
+    d.scenarios.forEach((name) => {
+      const b = el("button", d.scenario === name ? "on" : "", name); b.type = "button";
+      b.onclick = async () => {
+        await fetch(SCENARIO_URL + "/scenario", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scenario: name }) });
+        loadScenarios();
+      };
+      box.append(b);
+    });
+  } catch (_) {
+    box.replaceChildren(el("span", "muted", "Scenario server not reachable at " + SCENARIO_URL + " "));
+    const retry = el("button", "", "Retry"); retry.onclick = loadScenarios; box.append(retry);
+  }
+}
+
+// ---------- held actions ----------
+let pending = [];
+const releaseNotes = new Map(); // proposal_id -> text
+function renderHeld() {
+  const box = $("held");
+  $("heldcount").textContent = pending.length ? "(" + pending.length + ")" : "";
+  if (!pending.length && !releaseNotes.size) { box.replaceChildren(el("div", "empty", "Nothing is waiting.")); return; }
+  box.replaceChildren();
+  pending.forEach((p) => {
+    const d = el("div", "held");
+    const who = whoOfProposal(p.proposal_id);
+    d.append(el("div", "", ""));
+    d.firstChild.append(el("strong", "", p.method), document.createTextNode(" " + short(p.params) + (who ? " for " + who : "")));
+    if (p.rationale) d.append(el("div", "muted", p.rationale));
+    const row = el("div", "row");
+    const ok = el("button", "", "Approve"), no = el("button", "", "Reject");
+    ok.onclick = () => release(p, "approve", [ok, no]); no.onclick = () => release(p, "reject", [ok, no]);
+    row.append(ok, no);
+    if (releaseNotes.has(p.proposal_id)) row.append(el("span", "result", releaseNotes.get(p.proposal_id)));
+    d.append(row); box.append(d);
+  });
+  [...releaseNotes].filter(([id]) => !pending.some((p) => p.proposal_id === id)).forEach(([, text]) => {
+    box.append(el("div", "result muted", text));
+  });
+}
+
+async function release(p, action, buttons) {
+  buttons.forEach((b) => (b.disabled = true));
+  const r = await api("/proposals/" + p.proposal_id + "/" + action, { method: "POST" });
+  const who = whoOfProposal(p.proposal_id);
+  const text = r.ok
+    ? action + "d " + p.method + (who ? " for " + who : "") + ": " + (r.data.outcome || r.data.checkpoint_stage) + (r.data.errors && r.data.errors.length ? " (" + r.data.errors.join("; ") + ")" : "")
+    : action + " refused (" + r.status + "): " + short((r.data && r.data.detail) || "");
+  releaseNotes.set(p.proposal_id, text);
+  await pollHeld();
+}
+
+async function pollHeld() {
+  const r = await api("/proposals");
+  if (r.ok) { pending = r.data; renderHeld(); }
+}
+
+// ---------- audit stream ----------
+function auditRow(kind, data, cycle) {
+  const row = el("div", "aud");
+  row.append(el("span", "t", clock(data.timestamp)), el("span", "k", kind));
+  const who = el("span", "who", customerOfTurnId.get(cycle) || ""); who.dataset.cycle = cycle || "";
+  row.append(who);
+  let detail = "";
+  if (kind === "proposal") detail = data.method + " " + short(data.params || {});
+  else if (kind === "gate") detail = data.checkpoint_stage + (data.outcome ? " → " + data.outcome : "") + (data.validation_result ? " " + short(data.validation_result) : "");
+  else if (kind === "model_call") detail = (data.outcome || "") + " " + (data["gen_ai.response.model"] || data["gen_ai.request.model"] || "") + " tokens " + (data["gen_ai.usage.input_tokens"] ?? "?") + "/" + (data["gen_ai.usage.output_tokens"] ?? "?");
+  else if (kind === "turn") detail = data.role + " (" + (customerOfConv.get(data.conversation)?.name || "?") + "): " + short(data.text || "");
+  row.append(el("span", "d", detail));
+  return row;
+}
+
+function pushAudit(row) {
+  const box = $("audit");
+  if (box.firstChild && box.firstChild.className === "empty") box.replaceChildren();
+  const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  box.append(row);
+  while (box.childNodes.length > 400) box.removeChild(box.firstChild);
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+function onStream(msg) {
+  const { kind, data } = msg;
+  if (kind === "model_call" || kind === "proposal" || kind === "gate") {
+    pushAudit(auditRow(kind, data, data.cycle));
+    if (kind === "gate") pollHeld();
+  } else if (kind === "turn") {
+    const chat = customerOfConv.get(data.conversation);
+    if (chat) { merge(chat, { seq: data.seq, role: data.role, text: data.text, actions: data.actions, conversation_id: data.conversation }); redraw(chat); }
+    pushAudit(auditRow("turn", data, null));
+    if (data.role === "event") pollHeld();
+  }
+}
+
+let ws;
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/stream", ["loom.bearer", TOKEN]);
+  ws.onopen = () => { $("conn").textContent = "live"; $("dot").classList.add("up"); };
+  ws.onmessage = (e) => { try { onStream(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+  ws.onclose = () => { $("conn").textContent = "reconnecting"; $("dot").classList.remove("up"); setTimeout(connect, 2000); };
+}
+
+CUSTOMERS.forEach(buildChat);
+openConversations();
+loadScenarios();
+pollHeld();
+setInterval(pollHeld, 3000);
+setInterval(() => { if (chats.some((c) => !c.id)) openConversations(); }, 4000);
+if (TOKEN) connect(); else $("conn").textContent = "no token: start with ./run.sh and open the address it prints";
+</script>
+</body>
+</html>
