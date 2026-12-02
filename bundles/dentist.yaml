@@ -1,5 +1,5 @@
-# A demo dentist-appointment bot: chat only (no goal, so no heartbeat). The model key is vault://demo/openrouter
-# in Loom's secret store, shared by every bot here, never in this file.
+# A demo dentist-appointment bot: chat only (no goal, so no heartbeat). The model key is vault://demo/anthropic
+# in Loom's secret store, never in this file.
 name: dentist-bot
 schema_version: v1
 kind: chat
@@ -75,10 +75,11 @@ capabilities:
     handler: trazo_demo.dentist:cancel_appointment
 
 inference:
-  provider: openrouter
-  model: anthropic/claude-haiku-5.5
+  provider: anthropic
+  model: claude-haiku-5-5
   location: remote
-  secret_ref: vault://demo/openrouter
+  prompt_cache: true
+  secret_ref: vault://demo/anthropic
 
 limits:
   max_calls: 200

@@ -367,7 +367,7 @@ wheels = [
 [[package]]
 name = "loom"
 version = "0.0.0"
-source = { git = "https://github.com/benja0rtzzz/loom?branch=main#642bb433d893f27759b320a25d9ce2c7ee515193" }
+source = { git = "https://github.com/benja0rtzzz/loom?branch=main#2174d71fd1af01ac0362fd37f5d767ffd8827a2a" }
 dependencies = [
     { name = "cel-python" },
     { name = "fastapi", marker = "sys_platform != 'ios'" },

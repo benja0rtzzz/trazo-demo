@@ -1,4 +1,4 @@
-"""The page's read-only dashboard views of the parking and dentist databases, over the real scenario server.
+"""The page's read-only dashboard views of the three business databases, over the real scenario server.
 Offline, no model."""
 
 from __future__ import annotations
@@ -101,6 +101,18 @@ def test_a_bot_booking_shows_on_the_dentist_view(server):
     d = view(server, "dentist")
     assert d["counts"]["bot"] == 1
     assert any(a["appointment_id"] == booked["appointment_id"] and a["patient"] == "Ana" and a["source"] == "bot"
+               for a in d["upcoming"] + d["bookings"])
+
+
+def test_a_bot_booking_shows_on_the_barbershop_view(server):
+    from trazo_demo import barbershop
+
+    before = view(server, "barbershop")
+    assert before["counts"]["bot"] == 0 and before["counts"]["barbers"] == len(before["barbers"]) == 4
+    booked = barbershop.book_appointment(barbershop.list_appointments(open_day())["slots"][0], "Carla")
+    d = httpx.get(url(server, f"/dashboard/barbershop?date={open_day()}")).json()
+    assert d["counts"]["bot"] == 1
+    assert any(a["appointment_id"] == booked["appointment_id"] and a["customer"] == "Carla" and a["source"] == "bot"
                for a in d["upcoming"] + d["bookings"])
 
 

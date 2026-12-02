@@ -27,6 +27,8 @@ Run: ``python scenario_server.py [--port 8765]``. Stdlib only.
     the scenario (a failing backend is the bot's problem, not the operator's view). Times are local, "YYYY-MM-DD HH:MM":
     GET  /dashboard/parking?date=D  -> {"now", "date", "days", "counts", "spaces", "holds", "bookings", "upcoming"}
     GET  /dashboard/dentist?date=D  -> {"now", "date", "days", "counts", "dentists", "bookings", "upcoming"}
+    GET  /dashboard/barbershop?date=D -> the dentist view's shape, with "barbers" (and per appointment
+                                         "customer", "barber", "barber_id")
     (D as above, default today: `spaces`/`bookings` are that day's, `days` the next seven with their counts.)
 
 The scenario is what the demo flips mid-conversation to show a failing backend reaching the
@@ -332,6 +334,55 @@ def dentist_dashboard(now: float, day: date | None = None, limit: int = 40) -> d
     }
 
 
+def barbershop_dashboard(now: float, day: date | None = None, limit: int = 40) -> dict[str, Any]:
+    """The barbers, booked appointments per day for the week, `day`'s appointments and the next ones from now."""
+    moment = datetime.fromtimestamp(now)
+    today = moment.date()
+    day = day or today
+    week_start = business_data.to_minute(datetime.combine(today, datetime.min.time()))
+    day_start = business_data.to_minute(datetime.combine(day, datetime.min.time()))
+    now_min = business_data.to_minute(moment)
+    with business_data.open_db("barbershop") as db:
+        barbers = [dict(row) for row in db.execute("SELECT id, name, since_year FROM barbers ORDER BY id")]
+        rows = db.execute(
+            """SELECT a.*, b.name AS barber, c.name AS customer, s.name AS service, s.price_mxn FROM appointments a
+               JOIN barbers b ON b.id = a.barber_id JOIN customers c ON c.id = a.customer_id
+               JOIN services s ON s.code = a.service_code
+               WHERE a.status = 'booked' AND a.start_min >= ? ORDER BY a.start_min, a.barber_id""",
+            (min(week_start, day_start),),
+        ).fetchall()
+
+    def bot(a: sqlite3.Row) -> bool:
+        return a["customer_id"] > business_data.SEEDED_BARBER_CUSTOMERS
+
+    def appointment(a: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "appointment_id": f"B{a['id']}",
+            "start": business_data.from_minute(a["start_min"]).strftime("%Y-%m-%d %H:%M"),
+            "minutes": a["duration_min"], "customer": a["customer"], "barber": a["barber"], "barber_id": a["barber_id"],
+            "service": a["service"], "price_mxn": a["price_mxn"], "source": "bot" if bot(a) else "seed",
+        }
+
+    days = []
+    for offset in range(7):
+        d = today + timedelta(days=offset)
+        lo = business_data.to_minute(datetime.combine(d, datetime.min.time()))
+        days.append({**business_data.day_view(d, today),
+                     "booked": sum(1 for a in rows if lo <= a["start_min"] < lo + 1440)})
+    on_day = [appointment(a) for a in rows if day_start <= a["start_min"] < day_start + 1440]
+    return {
+        "now": moment.strftime("%Y-%m-%d %H:%M"),
+        **business_data.day_view(day, today),
+        "days": days,
+        "counts": {"day": len(on_day), "day_left": sum(1 for a in on_day if a["start"] >= moment.strftime("%Y-%m-%d %H:%M")),
+                   "week": sum(1 for a in rows if week_start <= a["start_min"] < week_start + 7 * 1440),
+                   "bot": sum(1 for a in rows if bot(a)), "barbers": len(barbers)},
+        "barbers": barbers,
+        "bookings": on_day,
+        "upcoming": [appointment(a) for a in rows if a["start_min"] >= now_min][:limit],
+    }
+
+
 def _iso(seconds: float) -> str:
     return datetime.fromtimestamp(seconds, tz=timezone.utc).isoformat(timespec="seconds")
 
@@ -396,7 +447,9 @@ def make_server(
                 with state.lock:
                     state.reset()
                 return self._send(200, {"scenario": state.scenario})
-            if path in ("/dashboard/parking", "/dashboard/dentist") and method == "GET":
+            views = {"/dashboard/parking": parking_dashboard, "/dashboard/dentist": dentist_dashboard,
+                     "/dashboard/barbershop": barbershop_dashboard}
+            if path in views and method == "GET":
                 with state.lock:
                     now = state.clock()
                     raw = self._query().get("date")
@@ -404,8 +457,7 @@ def make_server(
                         day = None if raw is None else business_data.resolve_day(raw, _today(now))
                     except ValueError as exc:
                         return self._send(422, {"error": str(exc)})
-                    view = parking_dashboard if path == "/dashboard/parking" else dentist_dashboard
-                    return self._send(200, view(now, day))
+                    return self._send(200, views[path](now, day))
             scenario = state.scenario
             if scenario == "slow":
                 time.sleep(state.slow_seconds)

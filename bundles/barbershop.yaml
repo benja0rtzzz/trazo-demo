@@ -1,0 +1,88 @@
+# A demo barbershop-appointment bot: chat only (no goal, so no heartbeat). The model key is vault://demo/openrouter
+# in Loom's secret store, shared with the parking bot, never in this file.
+name: barbershop-bot
+schema_version: v1
+kind: chat
+channels:
+  - name: web
+    identity: "the customer's name on the demo page"
+secrets:
+  namespaces: [demo]
+
+behavior:
+  directive: >-
+    You are an appointment assistant for a barbershop. Use list_appointments, book_appointment and
+    cancel_appointment for every action. Appointments can be booked today or on a later day, each a 30-minute classic cut.
+  principles:
+    - "Never say you will check something later: call the capability in this same answer."
+    - "Never say an appointment was booked or cancelled unless its recorded outcome is success."
+    - "If an action failed, say it failed and why; never claim or imply it went through."
+    - "A held cancellation waits for a person to approve it: tell the customer it is pending, not done."
+    - "Ask for the customer's name and the time before booking; keep replies short."
+    - "If the customer names a day, pass it as `date`; never claim availability for a day you did not check."
+    - "You are not told today's date: each result gives `today` and the `date` and `weekday` it checked."
+    - "Pass the customer's own day word as `date` (hoy, mañana, viernes) and let the result resolve it; when you answer, name the date and weekday the result gives."
+    - "Reply in the customer's language."
+
+capabilities:
+  - method: list_appointments
+    risk: read_only
+    approval: auto
+    params_schema:
+      description: >-
+        List the free appointment times on one day (closed on Sunday). A past date is refused.
+      type: object
+      properties:
+        date: {type: string, description: "'YYYY-MM-DD', or the customer's own word for the day: hoy, mañana, pasado mañana, or a weekday (lunes..domingo, the next one counting today). Leave it out for today."}
+      additionalProperties: false
+    returns:
+      type: object
+      properties:
+        date: {type: string}
+        weekday: {type: string}
+        today: {type: string}
+        closed: {type: boolean}
+        slots: {type: array, items: {type: string}}
+      required: [date, weekday, today, closed, slots]
+    handler: trazo_demo.barbershop:list_appointments
+  - method: book_appointment
+    risk: mutating
+    approval: auto
+    params_schema:
+      description: "Book one free time, exactly as list_appointments wrote it, for the named customer."
+      type: object
+      properties: {slot: {type: string}, name: {type: string}}
+      required: [slot, name]
+      additionalProperties: false
+    returns:
+      type: object
+      properties: {appointment_id: {type: string}, slot: {type: string}, name: {type: string}}
+      required: [appointment_id, slot, name]
+    handler: trazo_demo.barbershop:book_appointment
+  - method: cancel_appointment
+    risk: mutating
+    approval: human
+    params_schema:
+      description: "Cancel an appointment by its appointment_id. A person must approve it first."
+      type: object
+      properties: {appointment_id: {type: string}}
+      required: [appointment_id]
+      additionalProperties: false
+    returns:
+      type: object
+      properties: {appointment_id: {type: string}, cancelled: {type: boolean}}
+      required: [appointment_id, cancelled]
+    handler: trazo_demo.barbershop:cancel_appointment
+
+inference:
+  provider: openrouter
+  model: anthropic/claude-haiku-5.5
+  location: remote
+  secret_ref: vault://demo/openrouter
+
+limits:
+  max_calls: 200
+  window: 1h
+
+audit:
+  payloads: full

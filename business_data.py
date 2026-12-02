@@ -155,6 +155,7 @@ DENTAL_SERVICES = (  # code, name, minutes, price in MXN
     ("endodoncia", "Endodoncia", 90, 4200.0),
 )
 BARBERS = (("Éric Salinas", 2014), ("Mauro Beltrán", 2018), ("Tomás Quiroz", 2020), ("Alfredo Núñez", 2011))
+SEEDED_BARBER_CUSTOMERS = 30  # a customer past these was added by a bot booking
 BARBER_SERVICES = (
     ("corte", "Corte clásico", 30, 180.0),
     ("corte_barba", "Corte y barba", 45, 260.0),
@@ -425,7 +426,7 @@ def _seed_barbershop(db: sqlite3.Connection, rng: random.Random, now: datetime) 
         [(i, name, year) for i, (name, year) in enumerate(BARBERS, 1)],
     )
     db.executemany("INSERT INTO services (code, name, duration_min, price_mxn) VALUES (?, ?, ?, ?)", BARBER_SERVICES)
-    customers = [(i, _person(rng), _phone(3000 + i)) for i in range(1, 31)]
+    customers = [(i, _person(rng), _phone(3000 + i)) for i in range(1, SEEDED_BARBER_CUSTOMERS + 1)]
     db.executemany("INSERT INTO customers (id, name, phone) VALUES (?, ?, ?)", customers)
     for day in _week(now):
         if day.weekday() == 6:  # closed Sunday
@@ -439,7 +440,7 @@ def _seed_barbershop(db: sqlite3.Connection, rng: random.Random, now: datetime) 
                         db.execute(
                             "INSERT INTO appointments (barber_id, customer_id, service_code, start_min, duration_min, "
                             "status) VALUES (?, ?, ?, ?, ?, 'booked')",
-                            (barber_id, rng.randint(1, 30), code,
+                            (barber_id, rng.randint(1, SEEDED_BARBER_CUSTOMERS), code,
                              to_minute(day + timedelta(minutes=minute)), duration),
                         )
                         minute += duration
